@@ -96,8 +96,14 @@ class RAGIntegrationConfig(IntegrationConfig):
     type: Literal["rag"] = "rag"
     knowledge_base_code: str
     query_parameter: ParameterCode = "query"
-    top_k: int = Field(default=5, gt=0)
-    relevance_threshold: float | None = None
+    top_k: int = Field(default=5, gt=0)  # chunks fetched (the candidates, when reranking)
+    relevance_threshold: float | None = None  # cosine similarity, 0 to 1
+    # Optional rerank (like AUI's search pipeline): a cross-encoder scores each question-chunk
+    # pair, which tells "answers it" from "same topic" far better than cosine. The best
+    # `rerank_top_k` chunks at or above `rerank_threshold` (0 to 1) reach the reply.
+    rerank_model: str | None = None
+    rerank_top_k: int = Field(default=5, gt=0)
+    rerank_threshold: float | None = None
 
 
 class EntityConfig(BaseModel):

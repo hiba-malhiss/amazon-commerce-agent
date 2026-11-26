@@ -7,6 +7,7 @@ from app.configurations.integrations.registry import tool_integration
 from app.configurations.schemas import RAGIntegrationConfig
 
 type ToolRoute = Literal["api_call", "rag_search", "missing_info", "fail"]
+type SearchRoute = Literal["rerank", "done"]
 
 
 def route_after_params_check(state: ToolRequestState) -> ToolRoute:
@@ -18,6 +19,15 @@ def route_after_params_check(state: ToolRequestState) -> ToolRoute:
 
     integration = tool_integration(state["request"]["tool"])
     return "rag_search" if isinstance(integration, RAGIntegrationConfig) else "api_call"
+
+
+def route_after_rag_search(state: ToolRequestState) -> SearchRoute:
+    """Rerank only a search that found chunks, for an integration with a rerank model."""
+    outcome = state.get("outcome")
+    integration = tool_integration(state["request"]["tool"])
+    found_chunks = outcome is not None and outcome["status"] == "success"
+    has_reranker = isinstance(integration, RAGIntegrationConfig) and integration.rerank_model
+    return "rerank" if found_chunks and has_reranker else "done"
 
 
 def dispatch_requests(state: AgentState) -> list[Send] | str:

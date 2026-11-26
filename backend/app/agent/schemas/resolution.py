@@ -72,7 +72,8 @@ class RetrievedChunks(TypedDict):
     page_start: int | None
     page_end: int | None
     section_title: str | None
-    score: float
+    score: float  # cosine similarity to the query
+    rerank_score: NotRequired[float]  # the cross-encoder's score (0 to 1), when reranked
 
 
 class EntityResult(TypedDict):

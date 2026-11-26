@@ -108,9 +108,10 @@ PARAMETERS = [
         name="Query",
         type="string",
         description=(
-            "The question to search documents for, written to stand alone: include what "
-            "earlier messages refer to ('return window for opened headphones', not 'what "
-            "about returning it?')."
+            "The question to search documents for, in the user's own words. Only when the "
+            "message refers back to something earlier (e.g. 'what about returning it?'), add "
+            "what it refers to from the conversation so the query stands alone. Never add "
+            "details the conversation doesn't contain."
         ),
     ),
 ]
