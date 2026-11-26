@@ -7,8 +7,14 @@ from langchain_core.messages.utils import (
 )
 from langgraph.config import get_stream_writer
 
-from app.agent.prompts.generate_response import GENERATE_RESPONSE_PROMPT, NO_RESULTS_PROMPT
+from app.agent.prompts.generate_response import (
+    DOCUMENT_ABSTAIN_REPLY,
+    GENERATE_RESPONSE_PROMPT,
+    NO_RESULTS_PROMPT,
+)
+from app.agent.schemas.response import DocumentResponse
 from app.agent.state import AgentState, AgentStateUpdate
+from app.agent.utils.citations import valid_citations
 from app.agent.utils.entities import numbered_cards
 from app.agent.utils.prompts import emit_prompt
 from app.configurations.agent import AGENT_OBJECTIVE
@@ -101,8 +107,36 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
 
     emit_prompt("respond", messages)
 
-    # Generate one response
+    # Cite-or-abstain for document (RAG) answers: when the turn is answered from documents
+    # (and not from cards), ask for the reply AND the sentences it is grounded in, then keep
+    # only citations whose quote is really in its document. If none survive, the answer isn't
+    # grounded — show the abstain reply instead of an unverified one. Card and plain turns
+    # keep the lighter plain-text path.
+    cite_mode = bool(documents) and not cards
     try:
+        if cite_mode:
+            result = await llm_client.structured_completion(
+                messages=messages,
+                response_schema=DocumentResponse,
+            )
+            if not isinstance(result, DocumentResponse):
+                return fallback_response("Invalid response format")
+            supported = valid_citations(result.citations, documents)
+            grounded = bool(supported)
+            reply = result.reply if grounded else DOCUMENT_ABSTAIN_REPLY
+            writer(
+                {
+                    "node": "respond",
+                    "status": "completed",
+                    "data": {
+                        "grounded": grounded,
+                        "citations": [c.model_dump() for c in result.citations],
+                        "valid_citations": len(supported),
+                    },
+                }
+            )
+            return {"messages": [AIMessage(content=reply)]}
+
         response = await llm_client.llm.ainvoke(messages)
     except Exception:
         return fallback_response("Unable to generate a response")

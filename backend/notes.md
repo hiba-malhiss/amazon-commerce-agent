@@ -189,10 +189,30 @@ Two ideas keep "which result did the user mean?" honest:
    domain now lives only in config (`AGENT_OBJECTIVE`); the Understanding and response
    prompts use generic wording ("results"/"items", not "products"/"TVs"/brand names).
 
+6. **RAG answers invented from topically-near chunks.** A chunk about the topic (e.g.
+   "charged when the order ships") could be stretched into a confident but unstated policy
+   ("orders cannot be cancelled after shipping"). A cosine threshold can't separate
+   answerable from not-answerable (measured — the score ranges overlap).
+   *Fix (cite-or-abstain):* for document (RAG) answers, the response returns `{reply,
+   citations}` and must quote the exact sentence behind each claim; code
+   (`citations.py`) verifies each quote is really in its chunk, and a reply with no valid
+   citation is replaced by an abstain message. The prompt also tells it to answer only
+   what a sentence states and say "not covered" otherwise. Measured: answerable questions
+   stay grounded; "cancel after it ships" / "price match" now abstain in prose instead of
+   fabricating. The citation check is the safety net for a fabricated quote.
+   *Limit:* this catches fabricated quotes, not a real sentence stretched too far — a
+   relevance grader (extra LLM call) would add that; not added yet.
+
 ### Still open (evaluate before fixing)
 
 - **Search relevance.** Off-topic results (a monitor for "TV") still appear as cards; we only
   fixed the card/text consistency, not retrieval quality.
-- **RAG answerability.** A topically-near chunk can be retrieved for a question the document
-  doesn't actually answer (e.g. "cancel after it ships"); a cosine threshold can't separate
-  answerable from not-answerable (measured). Needs a relevance grader or citation check.
+
+### Where it's enforced
+
+- `app/agent/utils/entities.py` — `numbered_cards`, `visible_briefs`
+- `app/agent/utils/references.py` — `check_references`, `quote_names_references`
+- `app/agent/utils/citations.py` — `citation_supported`, `valid_citations`
+- `app/agent/schemas/response.py` — `DocumentResponse` (reply + citations)
+- `app/agent/prompts/understanding.py`, `app/agent/prompts/generate_response.py`
+- Regression tests: `tests/test_card_selection.py`, `tests/test_references.py`, `tests/test_citations.py`

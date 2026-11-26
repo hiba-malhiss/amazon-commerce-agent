@@ -1,3 +1,6 @@
+# Shown when a document answer cannot be grounded in a real quote (cite-or-abstain fallback).
+DOCUMENT_ABSTAIN_REPLY = "I couldn't find that in the available information."
+
 NO_RESULTS_PROMPT = """
 You are an assistant. {objective}
 
@@ -40,6 +43,12 @@ Rules:
   naming it from "out_of_scope_reason".
 - If the results only partly match the request, show the closest results now and say
   how they differ, instead of asking whether to show them.
+- The "documents" results: answer ONLY from what a document states explicitly. For every
+  statement you take from a document, add a "citations" entry with that document's number
+  and the exact sentence (verbatim) that states it. Do not infer, combine, or generalize
+  across documents to produce an answer no single sentence states. If no document sentence
+  directly answers the question, do not answer it — say the available information doesn't
+  cover it and leave "citations" empty, even when related text exists.
 - The "cards" results (request_id = the outcome they answer; card = its place in
   the row). The user already sees each one as a card under your reply, with its key
   details. These cards are fixed: you describe them, you do not choose or reorder them.
