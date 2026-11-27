@@ -6,10 +6,10 @@ from app.core.settings import settings
 
 
 class LLMClient:
-    def __init__(self):
+    def __init__(self, model: str):
         self.llm = ChatOpenAI(
             api_key=settings.openai_api_key.get_secret_value(),
-            model=settings.llm_model,
+            model=model,
             temperature=0,
             max_tokens=settings.llm_max_output_tokens,
             timeout=settings.llm_timeout_seconds,
@@ -32,4 +32,7 @@ class LLMClient:
         return result
 
 
-llm_client = LLMClient()
+# Understanding and the other steps
+llm_client = LLMClient(settings.llm_model)
+# The reply
+respond_llm_client = LLMClient(settings.respond_llm_model)

@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     )
 
     llm_model: str = "gpt-4.1-mini"
+    # The reply step's own model (like AUI, each step can have its own): it must keep to exactly
+    # what the results say (e.g. "one customer says", not "many"), which the mini model didn't
+    respond_llm_model: str = "gpt-4.1"
     llm_max_output_tokens: int = Field(default=1600, gt=0)
     llm_timeout_seconds: int = Field(default=30, gt=0)
     llm_max_retries: int = Field(default=2, ge=0)

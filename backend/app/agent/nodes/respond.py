@@ -19,7 +19,7 @@ from app.agent.utils.entities import detail_entities, numbered_cards
 from app.agent.utils.prompts import emit_prompt
 from app.configurations.agent import AGENT_OBJECTIVE
 from app.core.settings import settings
-from app.llm.client import llm_client
+from app.llm.client import respond_llm_client
 
 
 def fallback_response(reason: str) -> AgentStateUpdate:
@@ -121,7 +121,7 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
     cite_mode = bool(documents) and not cards and not details
     try:
         if cite_mode:
-            result = await llm_client.structured_completion(
+            result = await respond_llm_client.structured_completion(
                 messages=messages,
                 response_schema=DocumentResponse,
             )
@@ -143,7 +143,7 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
             )
             return {"messages": [AIMessage(content=reply)]}
 
-        response = await llm_client.llm.ainvoke(messages)
+        response = await respond_llm_client.llm.ainvoke(messages)
     except Exception:
         return fallback_response("Unable to generate a response")
 
