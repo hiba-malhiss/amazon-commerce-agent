@@ -92,6 +92,33 @@ PARAMETERS = [
         type="list",
         description="Key feature bullet points of a product",
     ),
+    ParameterConfig(
+        code="rating_breakdown",
+        name="Rating Breakdown",
+        type="object",
+        description="How many ratings a product has at each star level (from its reviews)",
+    ),
+    ParameterConfig(
+        code="customers_say",
+        name="Customers Say",
+        type="string",
+        description="Amazon's summary of what a product's reviews say (from its reviews)",
+    ),
+    ParameterConfig(
+        code="review_aspects",
+        name="Review Aspects",
+        type="list",
+        description=(
+            "Topics a product's reviews mention (quality, battery…) with their sentiment and "
+            "how many mentions are positive or negative (from its reviews)"
+        ),
+    ),
+    ParameterConfig(
+        code="review_samples",
+        name="Review Samples",
+        type="list",
+        description="A sample of a product's individual reviews (from its reviews)",
+    ),
     #     ParameterConfig(
     #         code="sort",
     #         name="Sort order",

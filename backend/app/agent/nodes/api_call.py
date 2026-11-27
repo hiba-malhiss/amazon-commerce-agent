@@ -9,6 +9,7 @@ from pydantic import JsonValue
 
 from app.agent.schemas.execution import ApiRequest, MappedEntity, ParameterValue
 from app.agent.state import ToolRequestState, ToolRequestUpdate
+from app.agent.utils.json_values import cap
 from app.agent.utils.timing import elapsed_ms
 from app.configurations.entities.registry import ENTITIES_BY_CODE
 from app.configurations.integrations.registry import tool_integration
@@ -92,7 +93,13 @@ async def api_call_node(state: ToolRequestState) -> ToolRequestUpdate:
         "outcome": {
             "id": state["id"],
             "status": "success",
-            "result": {"type": "entities", "entities": entities},
+            "result": {
+                "type": "entities",
+                "entities": entities,
+                "show_as_cards": (
+                    integration.entity_mapping is None or integration.entity_mapping.show_as_cards
+                ),
+            },
             "missing_parameters": [],
             "error": None,
             "status_code": status_code,
@@ -191,7 +198,8 @@ def map_entities(
         return []
 
     entity_config = ENTITIES_BY_CODE[mapping.entity_code]
-    items = get_path(response, mapping.collection_path)
+    path = mapping.collection_path
+    items = response if path == "" else get_path(response, path)
     if isinstance(items, dict):
         items = [items]  # a details endpoint returns one object, not a list
 
@@ -200,8 +208,10 @@ def map_entities(
         if not isinstance(item, dict):
             continue
 
-        # Map API fields to entity parameters
-        attributes = {code: get_path(item, path) for code, path in mapping.field_mapping.items()}
+        # Map API fields to entity parameters (capped: API text is untrusted and can be long)
+        attributes = {
+            code: cap(get_path(item, field)) for code, field in mapping.field_mapping.items()
+        }
 
         # Use the configured identifier when available
         identifier = (

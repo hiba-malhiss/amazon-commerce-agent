@@ -4,6 +4,7 @@ from pydantic import JsonValue
 
 from app.agent.schemas.execution import MappedEntity
 from app.agent.schemas.resolution import (
+    DetailEntity,
     NumberedCard,
     ReadyRequest,
     RequestOutcome,
@@ -53,6 +54,22 @@ def entity_label(entity: MappedEntity) -> str:
     return str(value).strip() if value not in (None, "") else entity["reference"]
 
 
+def detail_entities(outcomes: Iterable[RequestOutcome]) -> list[DetailEntity]:
+    """This turn's results that aren't shown as cards (show_as_cards=False, e.g. a product's
+    reviews): for the reply only, next to the numbered cards."""
+    details: list[DetailEntity] = []
+    for outcome in outcomes:
+        result = outcome["result"]
+        if outcome["status"] != "success" or not result or result["type"] != "entities":
+            continue
+        if result.get("show_as_cards", True):  # cards: see numbered_cards
+            continue
+        details += [
+            {"request_id": outcome["id"], "entity": entity} for entity in result["entities"]
+        ]
+    return details
+
+
 def numbered_cards(
     outcomes: Iterable[RequestOutcome], visible_entities: Iterable[VisibleEntityList]
 ) -> list[NumberedCard]:
@@ -69,6 +86,8 @@ def numbered_cards(
         # Only entity results become cards; chunks never do
         result = outcome["result"]
         if outcome["status"] != "success" or not result or result["type"] != "entities":
+            continue
+        if not result.get("show_as_cards", True):  # e.g. reviews: for the reply only
             continue
         for entity in result["entities"]:
             if len(cards) == settings.max_cards_per_reply:

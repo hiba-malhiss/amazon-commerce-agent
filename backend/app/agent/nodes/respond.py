@@ -15,7 +15,7 @@ from app.agent.prompts.generate_response import (
 from app.agent.schemas.response import DocumentResponse
 from app.agent.state import AgentState, AgentStateUpdate
 from app.agent.utils.citations import valid_citations
-from app.agent.utils.entities import numbered_cards
+from app.agent.utils.entities import detail_entities, numbered_cards
 from app.agent.utils.prompts import emit_prompt
 from app.configurations.agent import AGENT_OBJECTIVE
 from app.core.settings import settings
@@ -53,6 +53,11 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
         {"card": card["number"], "request_id": card["request_id"], **card["entity"]}
         for card in numbered_cards(collected, state.get("visible_entities", []))
     ]
+    # The results that aren't shown as cards (e.g. a product's reviews), the same way
+    details = [
+        {"request_id": detail["request_id"], **detail["entity"]}
+        for detail in detail_entities(collected)
+    ]
 
     documents = [
         {
@@ -85,6 +90,7 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
                     "outcomes": outcomes,
                     "cards": cards,
                     "documents": documents,
+                    "details": details,
                     "out_of_scope": state.get("out_of_scope", False),
                     "out_of_scope_reason": state.get("out_of_scope_reason"),
                 },
@@ -112,7 +118,7 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
     # only citations whose quote is really in its document. If none survive, the answer isn't
     # grounded — show the abstain reply instead of an unverified one. Card and plain turns
     # keep the lighter plain-text path.
-    cite_mode = bool(documents) and not cards
+    cite_mode = bool(documents) and not cards and not details
     try:
         if cite_mode:
             result = await llm_client.structured_completion(

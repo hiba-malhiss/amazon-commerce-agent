@@ -26,7 +26,7 @@ EntityCode = Annotated[
 class ParameterConfig(BaseModel):
     code: str
     name: str
-    type: Literal["string", "number", "boolean", "list"]
+    type: Literal["string", "number", "boolean", "list", "object"]
     description: str
 
 
@@ -47,10 +47,14 @@ class IntegrationConfig(BaseModel):
 
 class EntityMappingConfig(BaseModel):
     entity_code: EntityCode
-    # Path to the entities in the API response: a list, or one object (a details endpoint)
+    # Path to the entities in the API response: a list, or one object (a details endpoint);
+    # "" is the whole response
     collection_path: str
     # Entity parameter code -> API response field path
     field_mapping: dict[ParameterCode, str] = Field(default_factory=dict)
+    # False: the entities reach the reply but aren't shown as numbered cards (e.g. a product's
+    # reviews: information about a card, not a new result to pick from)
+    show_as_cards: bool = True
 
 
 class AuthenticationConfig(BaseModel):

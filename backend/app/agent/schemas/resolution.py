@@ -56,6 +56,13 @@ class VisibleEntityList(TypedDict):
     items: list[VisibleEntity]
 
 
+class DetailEntity(TypedDict):
+    """One result for the reply that isn't shown as a card (e.g. a product's reviews)."""
+
+    request_id: str
+    entity: MappedEntity
+
+
 class NumberedCard(TypedDict):
     """One result shown to the user as a numbered card this turn."""
 
@@ -79,6 +86,7 @@ class RetrievedChunks(TypedDict):
 class EntityResult(TypedDict):
     type: Literal["entities"]
     entities: list[MappedEntity]
+    show_as_cards: NotRequired[bool]  # False: for the reply only, not numbered cards
 
 
 class ChunkResult(TypedDict):
