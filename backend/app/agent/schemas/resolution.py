@@ -14,7 +14,8 @@ class ExtractedParameterData(TypedDict):
 class UnderstoodRequestData(TypedDict):
     question: str
     tool: str
-    referenced_entities: list[str]  # visible results the user points at
+    reference_positions: list[int]  # places in the newest list the user points at ("#2")
+    referenced_entities: list[str]  # visible results the user points at by name or pronoun
     reference_quote: str | None  # the user's words that point at them
     parameters: list[ExtractedParameterData]
     relation: Relation

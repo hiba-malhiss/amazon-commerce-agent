@@ -22,26 +22,21 @@ REQUEST RELATIONSHIPS
 - Use source_request_id only for a known request.
 
 ENTITY REFERENCES
-- When the user points at results they were shown, put their references from VISIBLE
-  RESULTS in referenced_entities and set source_request_id to the request that returned
-  them. They may point by number ("#2", "the second one" = number 2 of the results,
-  "the last one") or by description (a name or attribute from the result, e.g. "the blue one").
-- reference_quote: copy the user's EXACT words that point at the entity, verbatim from the
-  latest message — never paraphrase or replace them with your own interpretation. If they
-  use a pronoun ("it", "this", "that one"), the quote is that pronoun as written, not the
-  result's position or name. Every word of the quote must appear in the latest message.
-  Example: for "compare it to the third option", make two requests — one for "it" (the
-  result in focus) with reference_quote "it", and one for the third card with
-  reference_quote "the third option". Never quote "the first option" here: the user did
-  not write "first".
-- reference_position: when they point to an entity be place or detail. Places ("the third one",
-  "#3", "the last one") always count from VISIBLE RESULTS, never the order
-  results were mentioned in earlier messages or replies.
-- A place ("the first option", "the third one", "the last one") counts within the MOST
-  RECENT list — the FIRST list in VISIBLE RESULTS, the only one with numbers. "the first
-  option" = number 1 of that list. Results in earlier lists can be pointed at only by name or
-  description.
-- If no visible result fits, leave referenced_entities empty.
+The user may point at results they were shown in two ways. Set source_request_id to the
+request that returned them.
+- By place ("the second one", "#3", "the first two", "the last one"): put their numbers in
+  reference_positions, counted in the MOST RECENT list, the first list in VISIBLE RESULTS
+  and the only one with numbers ("the first two" = [1, 2], "the last one" = its last
+  number). Leave referenced_entities and reference_quote empty: the code finds the results.
+- By name, description or pronoun ("the Bose one", "the blue one", "it", "that one"): put
+  their references from VISIBLE RESULTS in referenced_entities, and in reference_quote copy
+  the user's EXACT words that point at them, verbatim from the latest message. For a pronoun
+  the quote is the pronoun as written ("it"), never the result's position or name. Every
+  word of the quote must appear in the latest message. Results in earlier lists can be
+  pointed at this way only.
+- For "compare it to the third option": one request for "it" (referenced_entities,
+  reference_quote "it") and one for the third card (reference_positions [3]).
+- If no visible result fits, leave all three empty.
 
 SCOPE
 - If no available tool supports the task, return no requests.

@@ -64,8 +64,18 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
             ]
         }
 
-    for request in requests:
+    lists = state.get("visible_entities", [])
+    newest = [card["reference"] for card in lists[-1]["items"]] if lists else []
+
+    for request in one_request_per_position(requests):
         request_id = uuid4().hex
+
+        # A place ("the second one") is a number in the newest list: code finds the card, so
+        # the model's words don't need checking (like AUI's entity indices)
+        if request.get("reference_positions"):
+            references = cards_at(request["reference_positions"], newest)
+            request = {**request, "referenced_entities": references}
+
         source_id = card_source(
             request["source_request_id"],
             request["referenced_entities"],
@@ -73,8 +83,12 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
             previous_by_id,
         )
 
-        # The results the user pointed at must be backed by their own words
-        question = check_references(request, label_by_reference, message)
+        # The results the user pointed at by name or pronoun must be backed by their own words
+        question = (
+            None
+            if request.get("reference_positions")
+            else check_references(request, label_by_reference, message)
+        )
         if question:
             resolved_requests.append(
                 {"id": request_id, "status": "needs_clarification", "error": question}
@@ -155,6 +169,25 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
     )
 
     return {"resolved_requests": resolved_requests}
+
+
+def one_request_per_position(requests: list) -> list:
+    """A request pointing at several places ("compare the first two" as [1, 2]) becomes one
+    request per place: a tool takes one entity's id, so each needs its own request."""
+    split = []
+    for request in requests:
+        positions = request.get("reference_positions") or []
+        if len(positions) > 1:
+            split += [{**request, "reference_positions": [position]} for position in positions]
+        else:
+            split.append(request)
+    return split
+
+
+def cards_at(positions: list[int], newest: list[str]) -> list[str]:
+    """The references at these places of the newest list (1 = first). A number not in the
+    list is dropped, like AUI does with an unknown entity index."""
+    return [newest[position - 1] for position in positions if 1 <= position <= len(newest)]
 
 
 def card_source(

@@ -6,7 +6,12 @@
   numbered, so a place can only point there (older cards are still reachable by name).
 """
 
-from app.agent.nodes.request_resolver import card_source, with_default_query
+from app.agent.nodes.request_resolver import (
+    card_source,
+    cards_at,
+    one_request_per_position,
+    with_default_query,
+)
 from app.agent.utils.entities import visible_briefs
 
 
@@ -73,3 +78,32 @@ def test_a_known_source_is_kept():
 
 def test_without_a_reference_nothing_changes():
     assert card_source("made-up-id", [], FROM_CARD, PREVIOUS) == "made-up-id"
+
+
+# ---- References by place: numbers code resolves in the newest list ----
+# The mini model often rewrote the user's words ("the first one" for "the first two"), so the
+# word check refused valid references. A place is now a number: code finds the card.
+
+NEWEST = ["product_A", "product_B", "product_C"]
+
+
+def test_places_are_the_cards_of_the_newest_list():
+    assert cards_at([1, 2], NEWEST) == ["product_A", "product_B"]
+    assert cards_at([3], NEWEST) == ["product_C"]
+
+
+# Like AUI with an unknown entity index: dropped, not an error
+def test_a_place_not_in_the_list_is_dropped():
+    assert cards_at([2, 4], NEWEST) == ["product_B"]
+    assert cards_at([0], NEWEST) == []
+    assert cards_at([1], []) == []  # nothing on screen
+
+
+def test_several_places_become_one_request_each():
+    compare = {"tool": "product_details", "reference_positions": [1, 2]}
+    other = {"tool": "search_products", "reference_positions": []}
+    assert one_request_per_position([compare, other]) == [
+        {"tool": "product_details", "reference_positions": [1]},
+        {"tool": "product_details", "reference_positions": [2]},
+        other,
+    ]

@@ -14,6 +14,13 @@ class Request(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question: str
     tool: str
+    reference_positions: list[int] = Field(
+        default_factory=list,
+        description=(
+            "When the user points at results by place: their numbers in the newest list "
+            "(1 = first). Empty otherwise."
+        ),
+    )
     referenced_entities: list[str] = Field(
         default_factory=list,
         description="References of the visible results the user points at, if any.",
