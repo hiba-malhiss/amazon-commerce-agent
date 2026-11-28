@@ -1,9 +1,13 @@
-"""A full 10-turn conversation through the running app (POST /threads + the chat WebSocket),
-so each run is saved as a thread you can open in the UI, with a check per turn on what the agent
-did (search, cards, details, reviews, comparison, store policies, out of scope).
+"""Test conversations through the running app (POST /threads + the chat WebSocket). Each one
+is saved as a thread you can open in the UI, with a check per turn on what the agent did:
+- shopping:   search, cheapest, details, reviews, comparison, policies, out of scope
+- policies:   store policy questions, answered or "not covered"
+- references: "the last one", a second search, "the best rated", the newest list's numbers
+- mixed:      thanks, two tasks in one message, out of scope, half supported
 
-Needs the backend running (scripts/dev.sh). Run some turns only with --turns, e.g. the ones
-that don't call SearchAPI.io: --turns 1,7,8,9,10
+Needs the backend running (scripts/dev.sh). All conversations by default; one with
+--conversation, and some of its turns with --turns (e.g. the shopping turns that don't call
+SearchAPI.io: --conversation shopping --turns 1,7,8,9,10)
 
 Each check is a bug a real conversation showed (see test_resolver_fixes.py and the prompts):
 a question about the cards on screen searched again; "the second one" took an older list;
@@ -37,6 +41,10 @@ def price_of(screen: dict, reference: str):
     return screen["prices"].get(reference)
 
 
+def rating_of(screen: dict, reference: str):
+    return screen["ratings"].get(reference)
+
+
 def tools_called(turn: dict) -> list[str]:
     return [r["request"]["tool"] for r in turn["resolved"] if r["status"] == "ready"]
 
@@ -65,13 +73,31 @@ def check_cheapest(turn: dict, before: dict) -> list[str]:
 
 
 def check_place(turn: dict, before: dict, tool: str, places: list[int]) -> list[str]:
-    if len(newest_list(before)) < max(places):
+    """places: 1 = the first card, -1 = the last one."""
+    if len(newest_list(before)) < max(abs(p) for p in places):
         return ["no cards on screen to point at"]
-    expected = [product_id(newest_list(before)[p - 1]) for p in places]
+    expected = [product_id(newest_list(before)[p - 1 if p > 0 else p]) for p in places]
     asked = [r.get("error") for r in turn["resolved"] if r["status"] != "ready"]
     problems = [f"asked: {asked}"] if asked else []
     if sorted(ids_called(turn, tool)) != sorted(expected):
         problems.append(f"{tool} on {ids_called(turn, tool)}, expected {expected}")
+    return problems
+
+
+def check_best_rated(turn: dict, before: dict) -> list[str]:
+    problems = [] if not turn["resolved"] else [f"searched again: {tools_called(turn)}"]
+    ratings = [r for r in (rating_of(before, x) for x in newest_list(before)) if r is not None]
+    if not ratings:
+        return problems + ["no cards on screen to compare"]
+    if str(max(ratings)) not in turn["reply"]:
+        problems.append(f"didn't give the best rating on screen ({max(ratings)})")
+    return problems
+
+
+def check_tools(turn: dict, expected: set[str], out_of_scope: bool = False) -> list[str]:
+    problems = [] if set(tools_called(turn)) == expected else [f"tools {tools_called(turn)}"]
+    if turn["out_of_scope"] != out_of_scope:
+        problems.append(f"out_of_scope is {turn['out_of_scope']}, expected {out_of_scope}")
     return problems
 
 
@@ -85,8 +111,8 @@ def check_policy(turn: dict, must_say: list[str] = ()) -> list[str]:
     return problems
 
 
-# (message, check(turn, state before the turn) -> problems)
-TURNS = [
+# (message, check(turn, screen before the turn) -> problems)
+SHOPPING = [
     ("Hi!", lambda t, b: [] if not t["resolved"] else [f"made requests: {tools_called(t)}"]),
     (
         "I'm looking for noise cancelling headphones under $200",
@@ -115,15 +141,70 @@ TURNS = [
 ]
 
 
-async def main(only: set[int] | None):
+POLICIES = [
+    ("What payment methods do you accept?", lambda t, b: check_policy(t, ["PayPal"])),
+    # "Credit and debit cards: 3 to 5 business days after approval"
+    ("How long does a refund take to reach my card?", lambda t, b: check_policy(t, ["3", "5"])),
+    ("Is there a warranty on electronics?", lambda t, b: check_policy(t)),
+    (
+        "Do you offer price matching?",
+        lambda t, b: (
+            check_policy(t) + ([] if "doesn't cover" in t["reply"] else ["didn't abstain"])
+        ),
+    ),
+    # "Lost in transit: if tracking shows no movement for 7 business days…"
+    ("What happens if my package gets lost?", lambda t, b: check_policy(t, ["7"])),
+]
+
+REFERENCES = [
+    (
+        "Find wireless earbuds",
+        lambda t, b: [] if tools_called(t) == ["search_products"] else [f"{tools_called(t)}"],
+    ),
+    ("Tell me more about the last one", lambda t, b: check_place(t, b, "product_details", [-1])),
+    ("What about the first one?", lambda t, b: check_place(t, b, "product_details", [1])),
+    (
+        "Now show me Sony headphones",
+        lambda t, b: [] if tools_called(t) == ["search_products"] else [f"{tools_called(t)}"],
+    ),
+    ("Which one is the best rated?", check_best_rated),
+    # A place means the newest list: the Sony results, not the earbuds
+    ("Tell me more about the third one", lambda t, b: check_place(t, b, "product_details", [3])),
+]
+
+MIXED = [
+    ("Thanks!", lambda t, b: [] if not t["resolved"] else [f"made requests: {tools_called(t)}"]),
+    (
+        "Find a TV under $500 and tell me your return policy",
+        lambda t, b: check_tools(t, {"search_products", "search_policies"}),
+    ),
+    ("What's the weather today?", lambda t, b: check_tools(t, set(), out_of_scope=True)),
+    (
+        "Book me a flight and show me laptops",
+        lambda t, b: check_tools(t, {"search_products"}, out_of_scope=True),
+    ),
+]
+
+CONVERSATIONS = {
+    "shopping": SHOPPING,
+    "policies": POLICIES,
+    "references": REFERENCES,
+    "mixed": MIXED,
+}
+
+
+async def run_conversation(name: str, turns: list, only: set[int] | None) -> tuple[int, int]:
+    """Runs one conversation as a new thread; returns (turns run, turns failed)."""
+    print(f"\n======== {name}")
     thread_id = httpx.post(f"{API}/threads", timeout=30).json()["thread_id"]
-    screen = {"newest": [], "prices": {}}  # what the user sees: the newest list of cards
+    # What the user sees: the newest list of cards, and each card's price and rating
+    screen = {"newest": [], "prices": {}, "ratings": {}}
     failures = run = 0
     async with websockets.connect(CHAT, max_size=None, open_timeout=30) as ws:
-        for number, (message, check) in enumerate(TURNS, start=1):
+        for number, (message, check) in enumerate(turns, start=1):
             if only and number not in only:
                 continue
-            before = {"newest": list(screen["newest"]), "prices": dict(screen["prices"])}
+            before = {key: value.copy() for key, value in screen.items()}
             turn = {"resolved": [], "out_of_scope": False, "reply": ""}
             await ws.send(
                 json.dumps({"type": "message", "thread_id": thread_id, "message": message})
@@ -139,6 +220,7 @@ async def main(only: set[int] | None):
                     cards = body.get("entities") or []
                     for card in cards:
                         screen["prices"][card["reference"]] = card["attributes"].get("price")
+                        screen["ratings"][card["reference"]] = card["attributes"].get("rating")
                     if len(cards) >= 2:  # a new list of results (one card is a detail)
                         screen["newest"] = [card["reference"] for card in cards]
                     break
@@ -156,12 +238,22 @@ async def main(only: set[int] | None):
             for problem in problems:
                 print(f"      - {problem}")
             print(f"      reply: {turn['reply'][:300]}")
-    print(f"\n{run - failures}/{run} turns passed")
+    print(f"\n{name}: {run - failures}/{run} turns passed")
     print(f"Open it in the app: {UI}/{thread_id}")
+    return run, failures
+
+
+async def main(names: list[str], only: set[int] | None):
+    totals = [await run_conversation(name, CONVERSATIONS[name], only) for name in names]
+    run, failed = sum(t[0] for t in totals), sum(t[1] for t in totals)
+    print(f"\nAll: {run - failed}/{run} turns passed")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--conversation", choices=list(CONVERSATIONS), help="only this one")
     parser.add_argument("--turns", help="comma-separated turn numbers, e.g. 1,7,8,9,10")
     args = parser.parse_args()
-    asyncio.run(main({int(n) for n in args.turns.split(",")} if args.turns else None))
+    names = [args.conversation] if args.conversation else list(CONVERSATIONS)
+    turns = {int(n) for n in args.turns.split(",")} if args.turns else None
+    asyncio.run(main(names, turns))
