@@ -203,10 +203,98 @@ Two ideas keep "which result did the user mean?" honest:
    *Limit:* this catches fabricated quotes, not a real sentence stretched too far — a
    relevance grader (extra LLM call) would add that; not added yet.
 
+7. **A real quote approved a reply with an uncited claim.** "Can I cancel an order after it
+   ships?" returned "you cannot cancel" (no citation) next to a real returns quote, and one
+   valid citation let the whole reply through. Tried and dropped: one quote per sentence
+   (dropping a sentence could change the meaning), the model saying `INSUFFICIENT_INFO` itself
+   (it didn't admit it for related text), and `{answer, quote}` (one quote still approved
+   everything).
+   *Fix:* a **rerank node** after `rag_search` (local cross-encoder, FastEmbed
+   `ms-marco-MiniLM-L-6-v2`): it scores each question–chunk pair, keeps the best
+   `rerank_top_k`, and labels each **high/low** (`rerank_threshold` 0.5), like AUI's HIGH/LOW
+   score labels. The reply (gpt-4.1) sees the label: a low chunk is used only when it states
+   the answer itself. The citation check stays as the last guard.
+   *First version, replaced:* a hard cut at 0.9 dropped answerable questions whose wording
+   differs from the policy's ("headphones" vs "Electronics" 0.31, "package lost" vs "Lost in
+   transit" 0.34). No threshold separated them from related-only ones ("cancel before it
+   ships" 0.96), and a bigger local reranker (`bge-reranker-base`) wasn't better and was 9×
+   slower. With labels, both are answered and "cancel after it ships" still isn't invented.
+
+8. **The query example leaked into searches.** The `query` parameter's description said
+   "('return window for opened headphones' …)" and the model searched "…opened headphones" for
+   "How long do I have to return something?".
+   *Fix:* the description now says to use the user's own words and add context only when
+   the message refers back, never details the conversation doesn't contain.
+
+9. **Reviews had no API of their own.** SearchAPI.io has no reviews engine, but the
+   `amazon_product` engine returns Amazon's review summary (`ai_summary`), topic counts and
+   sometimes a few reviews.
+   *Fix:* a `product_reviews` tool mapped like any result (an entity mapping), with
+   `show_as_cards=False`: it reaches the reply as "details", not as a numbered card. API text
+   is capped (600 characters, 8 items, `json_values.cap`) before any prompt sees it.
+
+10. **The reply overstated reviews and ended with offers.** One review became "many find…",
+    and replies ended with "If you want, I can…". Prompt rules alone didn't hold with
+    gpt-4.1-mini (3 attempts, incl. a reminder next to the data).
+    *Fix:* explicit rules (say how common a point is the way the data does; never end with an
+    offer; never append the source text) and **gpt-4.1 for the reply step only**
+    (`RESPOND_LLM_MODEL`; each step has its own model, like AUI). Single-review claims are
+    rarer now, not gone.
+
+11. **The reply rule named reviews.** It mentioned `customers_say`, stars and reviews, so it
+    wouldn't fit another agent's config.
+    *Fix:* one general rule for "details" (more information about a result: prefer summaries
+    and counts, a list can be a sample, say when something isn't available); the meaning of
+    each field comes from its config description.
+
+12. **A policy question was sent with no query**, so the agent asked "which item or country?"
+    for "How long does international shipping take?".
+    *Fix:* `with_default_query` in the resolver: a document search with no query searches
+    the user's question. (A filter keeping only the tool's own parameters was tried and
+    reverted: a later follow-up may need the inherited ones.)
+
+13. **"The second one" was still read against an older list** sometimes (see 2).
+    *Fix:* only the newest list has numbers (`visible_briefs`); older cards are reachable by
+    name only, so a place can't land in an older list.
+
+14. **"Which one is the cheapest?" searched again**, replacing the list on screen and claiming
+    "the cheapest available".
+    *Fix:* Understanding makes no request for a question answered from the visible results'
+    details, and the reply receives the newest list (`visible_results`) on turns with no
+    results: "the cheapest of these".
+
+15. **A policy question was called out of scope** ("return policy for headphones").
+    *Fix:* the `search_policies` tool description (config) now covers cancellation,
+    international shipping and policies for a product type.
+
+16. **References quoted words the user didn't write.** gpt-4.1-mini rewrote "the first two"
+    as "the first one" / "the second one", and "it" as "the second one", so
+    `check_references` refused valid references ("Which item do you mean?").
+    *Fix:* references **by place** are numbers (`reference_positions`) that code resolves in
+    the newest list (`cards_at`), like AUI's entity indices: no word check, a number not in
+    the list is dropped, and several places become one request each
+    (`one_request_per_position`). References by name or pronoun keep the word check.
+
+17. **"Which previous request do you mean?"** The model named a `source_request_id` that
+    doesn't exist.
+    *Fix:* `card_source`: every card records the request that returned it, so a missing or
+    wrong source is taken from the card.
+
+18. **Two rules disagreed:** "present options as a bullet list" overrode "never list the
+    cards". *Fix:* the bullet rule excludes the cards (still not fully followed, see below).
+
 ### Still open (evaluate before fixing)
 
 - **Search relevance.** Off-topic results (a monitor for "TV") still appear as cards; we only
   fixed the card/text consistency, not retrieval quality.
+- **Low-relevance chunks now reach the reply** (labelled): the reply model and the citation
+  check decide. Measured on 8 questions, twice; a larger question set would show whether the
+  reply ever stretches a low chunk into an unstated answer.
+- **gpt-4.1-mini for Understanding** varies between runs: "it" (the word check sometimes
+  refuses it), half-supported messages ("book a flight and show me laptops" → nothing), the
+  same position twice for "the first two", and policy questions sometimes out of scope.
+- **The reply still lists search results as bullets** sometimes, against the prompt.
+- **SearchAPI.io sometimes returns results without prices** (seen once).
 
 ### Where it's enforced
 
@@ -215,4 +303,17 @@ Two ideas keep "which result did the user mean?" honest:
 - `app/agent/utils/citations.py` — `citation_supported`, `valid_citations`
 - `app/agent/schemas/response.py` — `DocumentResponse` (reply + citations)
 - `app/agent/prompts/understanding.py`, `app/agent/prompts/generate_response.py`
-- Regression tests: `tests/test_card_selection.py`, `tests/test_references.py`, `tests/test_citations.py`
+- `app/agent/nodes/rerank.py`, `app/knowledge_base/services/reranking.py` — the rerank step
+- `app/agent/nodes/request_resolver.py` — `with_default_query`, `cards_at`,
+  `one_request_per_position`, `card_source`
+- `app/agent/utils/entities.py` — `detail_entities` (results not shown as cards)
+- `app/agent/utils/json_values.py` — `cap` (API text limits)
+- `app/configurations/` — `amazon_product_reviews`, the `product_reviews` entity and tool,
+  `search_policies` description, `policies_rag` rerank settings
+- `app/core/settings.py` — `UNDERSTAND_LLM_MODEL`, `RESPOND_LLM_MODEL` (a model per step)
+- Regression tests: `tests/test_card_selection.py`, `tests/test_references.py`,
+  `tests/test_citations.py`, `tests/test_rerank.py`, `tests/test_product_reviews.py`,
+  `tests/test_resolver_fixes.py`
+- Test conversations through the app (each saved as a thread): `tests/replay_conversation.py`
+  (shopping, policies, references, mixed); also `replay_rerank.py`, `replay_reviews.py`,
+  `replay_citations.py`
