@@ -35,6 +35,12 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
         for card in card_list["items"]
         if card["reference"] in entities
     }
+    # The request that returned each card: a reference's own source, whatever the model says
+    request_by_reference = {
+        card["reference"]: card["request_id"]
+        for card_list in state.get("visible_entities", [])
+        for card in card_list["items"]
+    }
 
     resolved_requests: list[ResolvedRequest] = []
     requests = state.get("requests", [])
@@ -60,7 +66,12 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
 
     for request in requests:
         request_id = uuid4().hex
-        source_id = request["source_request_id"]
+        source_id = card_source(
+            request["source_request_id"],
+            request["referenced_entities"],
+            request_by_reference,
+            previous_by_id,
+        )
 
         # The results the user pointed at must be backed by their own words
         question = check_references(request, label_by_reference, message)
@@ -144,6 +155,21 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
     )
 
     return {"resolved_requests": resolved_requests}
+
+
+def card_source(
+    source_id: str | None,
+    references: list[str],
+    request_by_reference: dict[str, str],
+    previous_by_id: dict[str, ReadyRequest],
+) -> str | None:
+    """The previous request a request follows. When it points at a card but names no known
+    request, the source is the request that returned that card: the card records it, so the
+    model's guess isn't needed (a wrong id made the agent ask "Which previous request?")."""
+    if source_id in previous_by_id or not references:
+        return source_id
+    from_card = request_by_reference.get(references[0])
+    return from_card if from_card in previous_by_id else source_id
 
 
 def with_default_query(

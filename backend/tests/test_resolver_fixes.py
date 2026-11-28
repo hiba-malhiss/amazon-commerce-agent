@@ -6,7 +6,7 @@
   numbered, so a place can only point there (older cards are still reachable by name).
 """
 
-from app.agent.nodes.request_resolver import with_default_query
+from app.agent.nodes.request_resolver import card_source, with_default_query
 from app.agent.utils.entities import visible_briefs
 
 
@@ -50,3 +50,26 @@ def test_only_the_newest_list_is_numbered():
     assert [card["reference"] for card in lists[0]] == ["new1", "new2"]
     assert all("number" not in card for card in lists[1])  # older: by name only
     assert lists[1][0]["product_name"] == "OLD1"
+
+
+# ---- The source request of a reference ----
+
+
+PREVIOUS = {"search1": {"id": "search1", "status": "ready", "request": {}}}
+FROM_CARD = {"product_A": "search1"}
+
+
+def test_a_wrong_source_is_taken_from_the_card():
+    assert card_source("made-up-id", ["product_A"], FROM_CARD, PREVIOUS) == "search1"
+
+
+def test_a_missing_source_is_taken_from_the_card():
+    assert card_source(None, ["product_A"], FROM_CARD, PREVIOUS) == "search1"
+
+
+def test_a_known_source_is_kept():
+    assert card_source("search1", ["product_B"], {"product_B": "other"}, PREVIOUS) == "search1"
+
+
+def test_without_a_reference_nothing_changes():
+    assert card_source("made-up-id", [], FROM_CARD, PREVIOUS) == "made-up-id"
