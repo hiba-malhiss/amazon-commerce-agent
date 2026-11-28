@@ -82,6 +82,7 @@ class RetrievedChunks(TypedDict):
     section_title: str | None
     score: float  # cosine similarity to the query
     rerank_score: NotRequired[float]  # the cross-encoder's score (0 to 1), when reranked
+    relevance: NotRequired[Literal["high", "low"]]  # from rerank_score: for the reply to weigh
 
 
 class EntityResult(TypedDict):

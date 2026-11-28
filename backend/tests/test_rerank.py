@@ -2,8 +2,10 @@
 
 ISSUE: cosine similarity can't tell "answers the question" from "same topic" (measured: the
 score ranges overlap), so a related chunk was stretched into an invented policy (e.g. "can I
-cancel after it ships?"). A cross-encoder now reranks the chunks, and only those at or above the
-rerank threshold reach the reply; with none left, the outcome is no_relevant_results.
+cancel after it ships?"). A cross-encoder now reranks the chunks and labels each "high" or "low"
+(at or above the rerank threshold or not), like AUI. A hard cut was tried first, but no
+threshold separated answerable questions ("headphones" → "electronics" scored 0.31) from
+related-only ones, so weak chunks are kept, labelled, and the reply decides.
 
 The cross-encoder is replaced by fixed scores, so these tests don't download a model.
 """
@@ -82,19 +84,25 @@ def test_a_failed_search_is_not_reranked():
 # ---- The rerank node ----
 
 
-def test_chunks_are_reordered_by_rerank_score_and_weak_ones_dropped(rerank_scores):
+def test_chunks_are_reordered_by_rerank_score_and_labelled(rerank_scores):
     rerank_scores.update({"a": 0.20, "b": 0.99, "c": 0.95})  # cosine order: a, b, c
     outcome = rerank(search_state([chunk("a", 0.6), chunk("b", 0.5), chunk("c", 0.4)]))["outcome"]
     assert outcome["status"] == "success"
-    assert [c["chunk_id"] for c in outcome["result"]["chunks"]] == ["b", "c"]
+    chunks = outcome["result"]["chunks"]
+    assert [c["chunk_id"] for c in chunks] == ["b", "c", "a"]
+    assert [c["relevance"] for c in chunks] == ["high", "high", "low"]
 
 
-# The real case: "can I cancel after it ships?" only finds a related chunk (scored 0.817)
-def test_only_related_chunks_means_no_relevant_results(rerank_scores):
-    rerank_scores.update({"fraud": 0.817, "tracking": 0.01})
-    outcome = rerank(search_state([chunk("fraud", 0.49), chunk("tracking", 0.48)]))["outcome"]
-    assert outcome["status"] == "no_relevant_results"
-    assert outcome["result"]["chunks"] == []
+# "headphones" vs a policy that says "electronics": a weak score, but the answer. It's kept
+# (labelled low) for the reply to judge, not dropped
+def test_low_chunks_are_kept_for_the_reply_to_judge(rerank_scores):
+    rerank_scores.update({"returns": 0.31, "tracking": 0.01})
+    outcome = rerank(search_state([chunk("returns", 0.49), chunk("tracking", 0.48)]))["outcome"]
+    assert outcome["status"] == "success"
+    assert [(c["chunk_id"], c["relevance"]) for c in outcome["result"]["chunks"]] == [
+        ("returns", "low"),
+        ("tracking", "low"),
+    ]
 
 
 def test_at_most_rerank_top_k_chunks_are_kept(rerank_scores):

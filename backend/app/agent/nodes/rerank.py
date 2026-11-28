@@ -10,11 +10,12 @@ from app.knowledge_base.services.reranking import rerank_chunks
 
 
 async def rerank_node(state: ToolRequestState) -> ToolRequestUpdate:
-    """Rerank the chunks rag_search found, and keep the best ones that really answer the query.
+    """Rerank the chunks rag_search found: the best rerank_top_k, best first, each labelled
+    "high" (at or above the rerank threshold) or "low".
 
-    Runs only after a search that found chunks, for an integration with a rerank model. If no
-    chunk reaches the rerank threshold, the outcome becomes no_relevant_results, so the reply
-    says the information isn't available instead of stretching a related chunk into an answer.
+    Like AUI: weak chunks aren't dropped (a small reranker misses that "headphones" are
+    "electronics"); the reply sees the label and decides, with the citation check behind it.
+    Runs only after a search that found chunks, for an integration with a rerank model.
     """
     writer = get_stream_writer()
     request = state["request"]
@@ -52,8 +53,10 @@ async def rerank_node(state: ToolRequestState) -> ToolRequestUpdate:
         return {}
 
     threshold = integration.rerank_threshold
-    kept = [c for c in ranked if threshold is None or c["rerank_score"] >= threshold]
-    kept = kept[: integration.rerank_top_k]
+    kept = [
+        {**chunk, "relevance": relevance(chunk["rerank_score"], threshold)}
+        for chunk in ranked[: integration.rerank_top_k]
+    ]
 
     writer(
         {
@@ -70,6 +73,7 @@ async def rerank_node(state: ToolRequestState) -> ToolRequestUpdate:
                         "section": chunk["section_title"],
                         "score": chunk["score"],
                         "rerank_score": chunk["rerank_score"],
+                        "relevance": relevance(chunk["rerank_score"], threshold),
                     }
                     for chunk in ranked
                 ],
@@ -83,3 +87,8 @@ async def rerank_node(state: ToolRequestState) -> ToolRequestUpdate:
             "result": {"type": "chunks", "chunks": kept},
         }
     }
+
+
+def relevance(score: float, threshold: float | None) -> str:
+    """ "high" when the reranker is confident the chunk answers the query, else "low"."""
+    return "high" if threshold is None or score >= threshold else "low"

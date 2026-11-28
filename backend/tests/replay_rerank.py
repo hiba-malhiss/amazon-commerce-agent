@@ -13,11 +13,14 @@ ANSWERABLE = [
     "How long do I have to return something?",
     "What payment methods do you accept?",
     "How do I start a return?",
+    # The policy says "Electronics" and "Lost in transit": weak rerank scores, but the answer
+    "What's your return policy for headphones?",
+    "What happens if my package gets lost?",
 ]
 NOT_ANSWERABLE = [
     "Can I cancel an order after it ships?",
     "Do you offer price matching?",
-    "Do you ship to Mars?",
+    "Can I cancel an order before it ships?",
 ]
 
 
@@ -47,12 +50,11 @@ async def main():
         for question in questions:
             rerank, reply = await ask(graph, question)
             if rerank:
-                top = rerank["chunks"][0]
-                best = f"best {top['rerank_score']} ({top['section']})"
-                print(f"\n{question}\n  rerank: kept {rerank['kept']}, {best}")
+                labels = [f"{c['rerank_score']:.2f} {c['relevance']}" for c in rerank["chunks"][:3]]
+                print(f"\n{question}\n  rerank: {', '.join(labels)}")
             else:
                 print(f"\n{question}\n  rerank: didn't run")
-            print(f"  shown: {(reply or '')[:220]}")
+            print(f"  shown: {(reply or '')[:300]}")
 
 
 asyncio.run(main())

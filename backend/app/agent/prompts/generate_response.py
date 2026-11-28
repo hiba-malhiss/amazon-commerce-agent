@@ -51,7 +51,10 @@ Rules:
   and the exact sentence (verbatim) that states it. Do not infer, combine, or generalize
   across documents to produce an answer no single sentence states. If no document sentence
   directly answers the question, do not answer it — say the available information doesn't
-  cover it and leave "citations" empty, even when related text exists.
+  cover it and leave "citations" empty, even when related text exists. A document's
+  "relevance" is "high" when it likely answers the question, "low" when it is only about the
+  topic: use a low one only when it states the answer itself (it may use more general words,
+  e.g. a category that includes the item asked about).
 - The "details" results: more information about a result, not new results to pick from.
   Answer only from them, never from your own knowledge. Prefer their summaries and counts over
   single items. A list of items in them can be a sample, not all of them: never present it as

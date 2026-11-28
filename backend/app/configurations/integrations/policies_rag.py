@@ -7,9 +7,10 @@ POLICIES_RAG = RAGIntegrationConfig(
     knowledge_base_code="store_policies",
     top_k=5,
     relevance_threshold=0.3,
-    # Measured on 6 questions: answerable ones score >= 0.996; "price matching" and "ship to
-    # Mars" score 0.000, and "cancel after it ships" 0.817 (a related chunk). 0.9 separates them
+    # A label, not a cut (like AUI, default 0.5): no threshold separated answerable questions
+    # from related-only ones (headphones → "electronics" scored 0.31; "cancel before it ships"
+    # 0.96), so the reply sees "high"/"low" and decides, with the citation check behind it
     rerank_model="Xenova/ms-marco-MiniLM-L-6-v2",
     rerank_top_k=5,
-    rerank_threshold=0.9,
+    rerank_threshold=0.5,
 )

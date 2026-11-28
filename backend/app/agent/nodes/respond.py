@@ -66,6 +66,7 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
             "source": chunk["filename"],
             "section": chunk["section_title"],
             "text": chunk["content"],
+            **({"relevance": chunk["relevance"]} if "relevance" in chunk else {}),
         }
         for number, (outcome_id, chunk) in enumerate(
             (
