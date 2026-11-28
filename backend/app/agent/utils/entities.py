@@ -112,20 +112,25 @@ def visible_briefs(
     visible_entities: Iterable[VisibleEntityList], entities: dict[str, MappedEntity]
 ) -> list[list[dict[str, JsonValue]]]:
     """The cards the user can still point at, as Understanding sees them: one list per
-    reply (newest first), each card with its reference, number, request and the entity's
-    brief_parameters."""
+    reply (newest first), each card with its reference, request and the entity's
+    brief_parameters. Only the newest list has numbers: a place ("the second one") always
+    means the newest list, so an older list can't be picked by number by mistake; its cards
+    can still be pointed at by name."""
     return [
         [
             {
                 "reference": card["reference"],
-                "number": number,
+                **({"number": number} if newest else {}),
                 "request_id": card["request_id"],
                 **entity_brief(entities[card["reference"]]),
             }
             for number, card in enumerate(card_list["items"], start=1)
             if card["reference"] in entities
         ]
-        for card_list in reversed(list(visible_entities))
+        for newest, card_list in (
+            (index == 0, card_list)
+            for index, card_list in enumerate(reversed(list(visible_entities)))
+        )
     ]
 
 

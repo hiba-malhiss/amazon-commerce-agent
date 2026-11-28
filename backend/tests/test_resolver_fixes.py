@@ -2,9 +2,12 @@
 
 - A policy question came with no query, so the agent asked the user for one: a document search
   without a query searches the user's question itself.
+- "the second one" was sometimes taken from an older list of cards: only the newest list is
+  numbered, so a place can only point there (older cards are still reachable by name).
 """
 
 from app.agent.nodes.request_resolver import with_default_query
+from app.agent.utils.entities import visible_briefs
 
 
 # Inherited parameters are kept: a later follow-up may build on them
@@ -22,3 +25,28 @@ def test_a_document_search_keeps_its_own_query():
     assert with_default_query("search_policies", {"query": "shipping time"}, "q") == {
         "query": "shipping time"
     }
+
+
+def entity(reference: str, name: str) -> dict:
+    return {
+        "reference": reference,
+        "position": 1,
+        "entity_code": "product",
+        "attributes": {"product_name": name},
+    }
+
+
+def card_list(*references: str) -> dict:
+    return {"items": [{"reference": r, "request_id": "r1"} for r in references]}
+
+
+def test_only_the_newest_list_is_numbered():
+    entities = {r: entity(r, r.upper()) for r in ["old1", "old2", "new1", "new2"]}
+    older, newest = card_list("old1", "old2"), card_list("new1", "new2")
+
+    lists = visible_briefs([older, newest], entities)
+
+    assert [card["number"] for card in lists[0]] == [1, 2]  # the newest list comes first
+    assert [card["reference"] for card in lists[0]] == ["new1", "new2"]
+    assert all("number" not in card for card in lists[1])  # older: by name only
+    assert lists[1][0]["product_name"] == "OLD1"

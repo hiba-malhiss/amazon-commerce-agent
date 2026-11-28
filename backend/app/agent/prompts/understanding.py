@@ -37,10 +37,10 @@ ENTITY REFERENCES
 - reference_position: when they point to an entity be place or detail. Places ("the third one",
   "#3", "the last one") always count from VISIBLE RESULTS, never the order
   results were mentioned in earlier messages or replies.
-- A place given without naming which results ("the first option", "the third one",
-  "the last one") counts within the MOST RECENT list — the FIRST list in VISIBLE
-  RESULTS. Use an earlier list only when the user clearly points to it ("the first one
-  you showed earlier"). "the first option" = number 1 of the first list.
+- A place ("the first option", "the third one", "the last one") counts within the MOST
+  RECENT list — the FIRST list in VISIBLE RESULTS, the only one with numbers. "the first
+  option" = number 1 of that list. Results in earlier lists can be pointed at only by name or
+  description.
 - If no visible result fits, leave referenced_entities empty.
 
 SCOPE
@@ -62,6 +62,7 @@ AVAILABLE TOOLS
 RECENT REQUESTS
 {recent_requests}
 
-VISIBLE RESULTS (one list per reply, newest first; number = place in the row, 1 = first)
+VISIBLE RESULTS (one list per reply, newest first; the newest list's number = place in the
+row, 1 = first)
 {visible_results}
 """
