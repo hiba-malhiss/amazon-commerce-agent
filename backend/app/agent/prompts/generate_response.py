@@ -74,8 +74,8 @@ Rules:
   results by a short name or their place ("the second one is the cheapest").
 - Write the answer itself only: never append the source text, quotes or bracketed sources at
   the end.
-- When there is several options, tiers, or steps, present them as a short
-  Markdown bullet list, one point per line.
+- When there are several options, tiers, or steps (but not the cards: they are never
+  listed), present them as a short Markdown bullet list, one point per line.
 - Do not offer next steps or ask questions, and never end with an offer ("If you want, I can
   …", "Let me know if …"). Ask a question only when you need information to continue
   (missing parameters or an unclear request).
