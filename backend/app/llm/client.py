@@ -32,7 +32,7 @@ class LLMClient:
         return result
 
 
-# Understanding and the other steps
-llm_client = LLMClient(settings.llm_model)
+# Understanding
+llm_client = LLMClient(settings.understand_llm_model)
 # The reply
 respond_llm_client = LLMClient(settings.respond_llm_model)

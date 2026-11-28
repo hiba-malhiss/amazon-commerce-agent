@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     )
 
     llm_model: str = "gpt-4.1-mini"
+    # Understanding's own model. References by place are numbers code resolves, so the mini
+    # model doesn't need to quote the user's words for them
+    understand_llm_model: str = "gpt-4.1-mini"
     # The reply step's own model (like AUI, each step can have its own): it must keep to exactly
     # what the results say (e.g. "one customer says", not "many"), which the mini model didn't
     respond_llm_model: str = "gpt-4.1"

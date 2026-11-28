@@ -40,7 +40,7 @@ async def run_experiment(
         data=dataset_name,
         evaluators=evaluators,
         experiment_prefix=dataset_name,
-        metadata={"model": settings.llm_model},
+        metadata={"model": settings.understand_llm_model},
         num_repetitions=args.repeats,
         max_concurrency=4,
     )
