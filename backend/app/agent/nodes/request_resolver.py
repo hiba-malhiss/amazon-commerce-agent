@@ -11,6 +11,8 @@ from app.agent.schemas.resolution import (
 from app.agent.state import AgentState, AgentStateUpdate
 from app.agent.utils.entities import entity_label, merge_references
 from app.agent.utils.references import check_references
+from app.configurations.integrations.registry import tool_integration
+from app.configurations.schemas import RAGIntegrationConfig
 from app.configurations.tools.registry import TOOLS_BY_CODE
 from app.core.settings import settings
 
@@ -104,6 +106,7 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
                 request["tool"], request["referenced_entities"], entities
             )
         )
+        parameters = with_default_query(request["tool"], parameters, request["question"])
 
         # Inherit previous entity references and add the new ones
         referenced_entities = merge_references(
@@ -141,6 +144,20 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
     )
 
     return {"resolved_requests": resolved_requests}
+
+
+def with_default_query(
+    tool_code: str, parameters: dict[str, ParameterValue], question: str
+) -> dict[str, ParameterValue]:
+    """A document search with no query searches the user's question itself, instead of asking
+    for one. Every other parameter stays as it is, inherited ones included: a later follow-up
+    may build on them (the integration only sends the ones it maps)."""
+    integration = tool_integration(tool_code)
+    if isinstance(integration, RAGIntegrationConfig) and not parameters.get(
+        integration.query_parameter
+    ):
+        return {**parameters, integration.query_parameter: question}
+    return parameters
 
 
 def fill_tool_parameter_from_entity(
