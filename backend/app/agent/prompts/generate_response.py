@@ -10,6 +10,9 @@ This turn produced NO results to report.
   are the results received from the search and you have no way to narrow them further, then
   offer to search again. Never invent results, never say items do or don't exist, and never
   explain why the results looked a certain way.
+- If the user asks about the results they already see (which one is the cheapest, the best
+  rated), answer from "visible_results" only: their numbers and shown details. Speak only of
+  those results ("the cheapest of these"), never of everything available.
 - Otherwise, briefly say what you can help with (from the objective above) and offer to search.
 - Answer only the latest message, in one or two sentences.
 """

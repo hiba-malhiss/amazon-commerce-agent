@@ -15,7 +15,7 @@ from app.agent.prompts.generate_response import (
 from app.agent.schemas.response import DocumentResponse
 from app.agent.state import AgentState, AgentStateUpdate
 from app.agent.utils.citations import valid_citations
-from app.agent.utils.entities import detail_entities, numbered_cards
+from app.agent.utils.entities import detail_entities, numbered_cards, visible_briefs
 from app.agent.utils.prompts import emit_prompt
 from app.configurations.agent import AGENT_OBJECTIVE
 from app.core.settings import settings
@@ -78,6 +78,11 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
         )
     ]
 
+    # With no results this turn, the cards still on screen (the newest list): a question about
+    # them ("which one is the cheapest?") is answered from them, without searching again
+    lists = visible_briefs(state.get("visible_entities", []), state.get("entities", {}))
+    visible_results = lists[0] if lists and not collected else []
+
     prompt = GENERATE_RESPONSE_PROMPT if collected else NO_RESULTS_PROMPT
     system_message = SystemMessage(content=prompt.format(objective=AGENT_OBJECTIVE))
 
@@ -90,6 +95,7 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
                     "outcomes": outcomes,
                     "cards": cards,
                     "documents": documents,
+                    "visible_results": visible_results,
                     "details": details,
                     "out_of_scope": state.get("out_of_scope", False),
                     "out_of_scope_reason": state.get("out_of_scope_reason"),

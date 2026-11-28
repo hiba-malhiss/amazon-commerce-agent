@@ -47,6 +47,9 @@ SCOPE
 - If no available tool supports the task, return no requests.
 - Set out_of_scope with a short reason for unsupported tasks.
 - Greetings and thanks alone are not out of scope.
+- A question answered only by comparing the visible results by the details they show
+  (which one is the cheapest, the best rated) needs no request and is not out of scope:
+  the reply answers it from the visible results. Never search again for it.
 - For mixed requests, retain supported tasks and identify
   the unsupported part.
 
