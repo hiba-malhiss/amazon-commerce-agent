@@ -18,6 +18,7 @@ from app.agent.utils.citations import valid_citations
 from app.agent.utils.entities import detail_entities, numbered_cards, visible_briefs
 from app.agent.utils.prompts import emit_prompt
 from app.configurations.agent import AGENT_OBJECTIVE, GENERAL_DIALOGUE_GUIDELINES
+from app.configurations.parameters import PARAMETERS_BY_CODE
 from app.core.settings import settings
 from app.llm.client import respond_llm_client
 
@@ -49,6 +50,14 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
     outcomes = [
         {key: value for key, value in outcome.items() if key != "result"} for outcome in collected
     ]
+    # A missing parameter is asked for by what it means, not by its code
+    for outcome in outcomes:
+        outcome["missing_parameters"] = [
+            {"code": code, "description": PARAMETERS_BY_CODE[code].description}
+            if code in PARAMETERS_BY_CODE
+            else {"code": code}
+            for code in outcome.get("missing_parameters") or []
+        ]
     cards = [
         {"card": card["number"], "request_id": card["request_id"], **card["entity"]}
         for card in numbered_cards(collected, state.get("visible_entities", []))

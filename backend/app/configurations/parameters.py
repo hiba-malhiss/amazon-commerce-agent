@@ -39,7 +39,11 @@ PARAMETERS = [
         code="product_name",
         name="Product Name",
         type="string",
-        description="Product title or name",
+        description=(
+            "The kind of item to search for, or its name (e.g. 'headphones', 'running shoes'). "
+            "Never a need, a person or an occasion: for 'a gift for my dad' or 'something for "
+            "running', leave it out, and the user will be asked what kind of item they want"
+        ),
     ),
     ParameterConfig(
         code="price",
@@ -142,3 +146,6 @@ PARAMETERS = [
         ),
     ),
 ]
+
+# Lookup parameters by code
+PARAMETERS_BY_CODE = {parameter.code: parameter for parameter in PARAMETERS}

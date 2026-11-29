@@ -70,6 +70,31 @@ def check_dialogue(turn: dict) -> list[str]:
     return []
 
 
+def check_asks_kind(turn: dict, before: dict) -> list[str]:
+    """A search request without a product name: it asks instead of searching."""
+    problems = check_tools(turn, {"search_products"})
+    searched_for = [
+        r["request"]["parameters"].get("product_name")
+        for r in turn["resolved"]
+        if r["status"] == "ready"
+    ]
+    if any(searched_for):
+        problems.append(f"guessed a product name: {searched_for}")
+    if turn["cards"]:
+        problems.append(f"showed {turn['cards']} cards")
+    if "?" not in turn["reply"]:
+        problems.append("didn't ask what kind of item")
+    return problems
+
+
+def check_answers_kind(turn: dict, before: dict) -> list[str]:
+    """The answer to "what kind of item?" searches for it."""
+    problems = check_tools(turn, {"search_products"})
+    if not turn["cards"]:
+        problems.append("no results shown")
+    return problems
+
+
 def check_cheapest(turn: dict, before: dict) -> list[str]:
     problems = [] if not turn["resolved"] else [f"searched again: {tools_called(turn)}"]
     prices = [
@@ -209,6 +234,10 @@ MIXED = [
         "Book me a flight and show me laptops",
         lambda t, b: check_tools(t, {"search_products"}, out_of_scope=True),
     ),
+    # A need, not a kind of item: asked what kind, with suggestions, and nothing searched
+    ("I need a gift for my dad", check_asks_kind),
+    # The answer completes the asked request
+    ("Headphones", check_answers_kind),
 ]
 
 # The rerank cases: answered (some worded unlike the policy, so their rerank score is low)
@@ -257,7 +286,13 @@ async def run_conversation(name: str, turns: list, only: set[int] | None) -> tup
             if only and number not in only:
                 continue
             before = {key: value.copy() for key, value in screen.items()}
-            turn = {"resolved": [], "out_of_scope": False, "reply": "", "dialogue": None}
+            turn = {
+                "resolved": [],
+                "out_of_scope": False,
+                "reply": "",
+                "dialogue": None,
+                "cards": 0,
+            }
             await ws.send(
                 json.dumps({"type": "message", "thread_id": thread_id, "message": message})
             )
@@ -270,6 +305,7 @@ async def run_conversation(name: str, turns: list, only: set[int] | None) -> tup
                     body = msg["data"]["assistant_message"]["body"]
                     turn["reply"] = body["text"]
                     cards = body.get("entities") or []
+                    turn["cards"] = len(cards)
                     for card in cards:
                         screen["prices"][card["reference"]] = card["attributes"].get("price")
                         screen["ratings"][card["reference"]] = card["attributes"].get("rating")
