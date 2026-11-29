@@ -60,6 +60,16 @@ def ids_called(turn: dict, tool: str) -> list[str]:
     ]
 
 
+def check_dialogue(turn: dict) -> list[str]:
+    """Every turn shows a tool: a turn with no request runs the general dialogue, one with
+    requests doesn't."""
+    if not turn["resolved"] and turn["dialogue"] is None:
+        return ["no request, but no general_dialogue step in the trace"]
+    if turn["resolved"] and turn["dialogue"] is not None:
+        return [f"requests and a general_dialogue step: {tools_called(turn)}"]
+    return []
+
+
 def check_cheapest(turn: dict, before: dict) -> list[str]:
     problems = [] if not turn["resolved"] else [f"searched again: {tools_called(turn)}"]
     prices = [
@@ -247,7 +257,7 @@ async def run_conversation(name: str, turns: list, only: set[int] | None) -> tup
             if only and number not in only:
                 continue
             before = {key: value.copy() for key, value in screen.items()}
-            turn = {"resolved": [], "out_of_scope": False, "reply": ""}
+            turn = {"resolved": [], "out_of_scope": False, "reply": "", "dialogue": None}
             await ws.send(
                 json.dumps({"type": "message", "thread_id": thread_id, "message": message})
             )
@@ -273,12 +283,16 @@ async def run_conversation(name: str, turns: list, only: set[int] | None) -> tup
                     turn["out_of_scope"] = bool(data["data"].get("out_of_scope"))
                 if data.get("node") == "request_resolver":
                     turn["resolved"] = data["data"].get("requests", [])
-            problems = check(turn, before)
+                if data.get("node") == "general_dialogue":
+                    turn["dialogue"] = data["data"].get("reason")
+            problems = check(turn, before) + check_dialogue(turn)
             run += 1
             failures += bool(problems)
             print(f"\n{'PASS' if not problems else 'FAIL'}  {number}. {message}")
             for problem in problems:
                 print(f"      - {problem}")
+            if turn["dialogue"]:
+                print(f"      general_dialogue: {turn['dialogue']}")
             print(f"      reply: {turn['reply'][:300]}")
     print(f"\n{name}: {run - failures}/{run} turns passed")
     print(f"Open it in the app: {UI}/{thread_id}")
