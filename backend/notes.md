@@ -293,6 +293,13 @@ Two ideas keep "which result did the user mean?" honest:
     a field the results don't show still asks for `product_details`; "the cheapest" doesn't
     call any tool.
 
+20. **Policy questions were still called out of scope** ("can I cancel an order after it
+    ships?"). *Cause:* the schema's example for `out_of_scope_reason` was "return policy
+    question: no tool for store policies", written before `search_policies` existed, and the
+    eval dataset expected the same. *Fix:* the example is now a truly unsupported task
+    (flight booking), and the eval has three policy cases expecting `search_policies`
+    (20/20 runs pass; the `rag` replay passes 8/8).
+
 ### Still open (evaluate before fixing)
 
 - **Search relevance.** Off-topic results (a monitor for "TV") still appear as cards; we only
@@ -302,7 +309,7 @@ Two ideas keep "which result did the user mean?" honest:
   reply ever stretches a low chunk into an unstated answer.
 - **gpt-4.1-mini for Understanding** varies between runs: "it" (the word check sometimes
   refuses it), half-supported messages ("book a flight and show me laptops" → nothing), the
-  same position twice for "the first two", and policy questions sometimes out of scope.
+  same position twice for "the first two".
 - **The reply still lists search results as bullets** sometimes, against the prompt.
 - **SearchAPI.io sometimes returns results without prices** (seen once).
 
