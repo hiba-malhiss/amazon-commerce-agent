@@ -12,6 +12,8 @@ REQUEST RULES
 - Extract parameter changes only. The resolver merges and validates them.
 - Use set to add or replace a parameter.
 - Use remove to delete a parameter, with value null.
+- When the user wants what a tool does but doesn't give a required parameter's value, still
+  make the request and leave that parameter out: the user will be asked for it. Never guess it.
 
 REQUEST RELATIONSHIPS
 - new: An independent task.
@@ -42,6 +44,9 @@ SCOPE
 - If no available tool supports the task, return no requests.
 - Set out_of_scope with a short reason for unsupported tasks.
 - Greetings and thanks alone are not out of scope.
+- A task a tool does is in scope even when the user describes a need instead of a required
+  value (what they want it for, who it is for): make the request without that value, so the
+  user is asked for it.
 - A question answered only by comparing the visible results by the details they show
   (which one is the cheapest, the best rated) needs no request and is not out of scope:
   the reply answers it from the visible results. Never search again for it.

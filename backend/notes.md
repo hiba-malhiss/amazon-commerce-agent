@@ -300,6 +300,14 @@ Two ideas keep "which result did the user mean?" honest:
     (flight booking), and the eval has three policy cases expecting `search_policies`
     (20/20 runs pass; the `rag` replay passes 8/8).
 
+21. **Vague requests** ("I need a gift for my dad") were called out of scope. *Fix:* the
+    `product_name` description (config) says a need, a person or an occasion is not a product
+    name; Understanding makes the request without a required value it can't tell, and a task a
+    tool does stays in scope when the user describes a need. `params_check` then asks for it
+    (existing `missing_info` flow); the reply gets the missing parameters' descriptions and
+    suggests a few kinds that fit the need. The answer ("Headphones") searches, keeping the
+    context ("options that could make a great gift for your dad").
+
 ### Still open (evaluate before fixing)
 
 - **Search relevance.** Off-topic results (a monitor for "TV") still appear as cards; we only
@@ -309,7 +317,10 @@ Two ideas keep "which result did the user mean?" honest:
   reply ever stretches a low chunk into an unstated answer.
 - **gpt-4.1-mini for Understanding** varies between runs: "it" (the word check sometimes
   refuses it), half-supported messages ("book a flight and show me laptops" → nothing), the
-  same position twice for "the first two".
+  same position twice for "the first two", and a policy question late in a long
+  conversation ("cancel after it ships?" after 7 shopping turns) still called out of scope
+  in 3 of 5 runs (alone, in the `rag` replay and in the eval it passes). A rule "read every
+  tool's description before out of scope" was tried and didn't help.
 - **The reply still lists search results as bullets** sometimes, against the prompt.
 - **SearchAPI.io sometimes returns results without prices** (seen once).
 
