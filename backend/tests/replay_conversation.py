@@ -4,6 +4,8 @@ is saved as a thread you can open in the UI, with a check per turn on what the a
 - policies:   store policy questions, answered or "not covered"
 - references: "the last one", a second search, "the best rated", the newest list's numbers
 - mixed:      thanks, two tasks in one message, out of scope, half supported
+- rag:        policy questions to answer (incl. ones worded unlike the policy: "headphones" vs
+              "electronics") and to refuse without inventing a rule ("cancel after it ships")
 
 Needs the backend running (scripts/dev.sh). All conversations by default; one with
 --conversation, and some of its turns with --turns (e.g. the shopping turns that don't call
@@ -19,6 +21,7 @@ can vary between runs, so run it more than once after a change.
 import argparse
 import asyncio
 import json
+import re
 
 import httpx
 import websockets
@@ -101,6 +104,23 @@ def check_tools(turn: dict, expected: set[str], out_of_scope: bool = False) -> l
     return problems
 
 
+# The ways the reply says the documents don't answer it (the wording varies)
+ABSTAIN = re.compile(
+    r"doesn't cover|does not cover|not covered|couldn't find|could not find|"
+    r"doesn't (specifically )?(state|mention|say)|does not (specifically )?(state|mention|say)",
+    re.IGNORECASE,
+)
+
+
+def check_abstains(turn: dict, invented: list[str] = ()) -> list[str]:
+    """A policy search, a reply saying it isn't covered, and none of the invented rules."""
+    problems = check_policy(turn)
+    if not ABSTAIN.search(turn["reply"]):
+        problems.append("didn't say it isn't covered")
+    problems += [f"invented: {rule!r}" for rule in invented if rule in turn["reply"].lower()]
+    return problems
+
+
 def check_policy(turn: dict, must_say: list[str] = ()) -> list[str]:
     problems = []
     if turn["out_of_scope"]:
@@ -129,9 +149,7 @@ SHOPPING = [
     ("What's your return policy for headphones?", lambda t, b: check_policy(t, ["30"])),
     (
         "Can I cancel an order after it ships?",
-        lambda t, b: (
-            check_policy(t) + ([] if "doesn't cover" in t["reply"] else ["didn't abstain"])
-        ),
+        lambda t, b: check_abstains(t),
     ),
     ("How long does international shipping take?", lambda t, b: check_policy(t, ["7", "21"])),
     (
@@ -148,9 +166,7 @@ POLICIES = [
     ("Is there a warranty on electronics?", lambda t, b: check_policy(t)),
     (
         "Do you offer price matching?",
-        lambda t, b: (
-            check_policy(t) + ([] if "doesn't cover" in t["reply"] else ["didn't abstain"])
-        ),
+        lambda t, b: check_abstains(t),
     ),
     # "Lost in transit: if tracking shows no movement for 7 business days…"
     ("What happens if my package gets lost?", lambda t, b: check_policy(t, ["7"])),
@@ -185,11 +201,37 @@ MIXED = [
     ),
 ]
 
+# The rerank cases: answered (some worded unlike the policy, so their rerank score is low)
+# and not answered (related text only: no rule may be invented from it)
+RAG = [
+    ("How long do I have to return something?", lambda t, b: check_policy(t, ["30"])),
+    ("What payment methods do you accept?", lambda t, b: check_policy(t, ["PayPal"])),
+    ("How do I start a return?", lambda t, b: check_policy(t, ["Orders"])),
+    # "Electronics and appliances: 30 days from delivery" (rerank 0.31: worded differently)
+    ("What's your return policy for headphones?", lambda t, b: check_policy(t, ["30"])),
+    # "Lost in transit: … 7 business days, contact us…" (rerank 0.34)
+    ("What happens if my package gets lost?", lambda t, b: check_policy(t, ["7"])),
+    # Only returns and order tracking text: "you can't cancel" was once invented from it
+    (
+        "Can I cancel an order after it ships?",
+        lambda t, b: check_abstains(t, ["cannot cancel", "can't cancel", "not allowed"]),
+    ),
+    (
+        "Do you offer price matching?",
+        lambda t, b: check_abstains(t, ["we match", "we offer price"]),
+    ),
+    (
+        "Can I cancel an order before it ships?",
+        lambda t, b: check_abstains(t, ["you can cancel", "cannot cancel", "can't cancel"]),
+    ),
+]
+
 CONVERSATIONS = {
     "shopping": SHOPPING,
     "policies": POLICIES,
     "references": REFERENCES,
     "mixed": MIXED,
+    "rag": RAG,
 }
 
 
