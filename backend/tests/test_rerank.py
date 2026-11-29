@@ -3,7 +3,7 @@
 ISSUE: cosine similarity can't tell "answers the question" from "same topic" (measured: the
 score ranges overlap), so a related chunk was stretched into an invented policy (e.g. "can I
 cancel after it ships?"). A cross-encoder now reranks the chunks and labels each "high" or "low"
-(at or above the rerank threshold or not), like AUI. A hard cut was tried first, but no
+(at or above the rerank threshold or not). A hard cut was tried first, but no
 threshold separated answerable questions ("headphones" → "electronics" scored 0.31) from
 related-only ones, so weak chunks are kept, labelled, and the reply decides.
 

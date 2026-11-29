@@ -17,7 +17,7 @@ from app.agent.state import AgentState, AgentStateUpdate
 from app.agent.utils.citations import valid_citations
 from app.agent.utils.entities import detail_entities, numbered_cards, visible_briefs
 from app.agent.utils.prompts import emit_prompt
-from app.configurations.agent import AGENT_OBJECTIVE
+from app.configurations.agent import AGENT_OBJECTIVE, GENERAL_DIALOGUE_GUIDELINES
 from app.core.settings import settings
 from app.llm.client import respond_llm_client
 
@@ -84,8 +84,15 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
     lists = visible_briefs(state.get("visible_entities", []), state.get("entities", {}))
     visible_results = lists[0] if lists and not collected else []
 
-    prompt = GENERATE_RESPONSE_PROMPT if collected else NO_RESULTS_PROMPT
-    system_message = SystemMessage(content=prompt.format(objective=AGENT_OBJECTIVE))
+    # A turn with no request is the general dialogue: its own prompt, with its guidelines
+    if collected:
+        prompt = GENERATE_RESPONSE_PROMPT.format(objective=AGENT_OBJECTIVE)
+    else:
+        prompt = NO_RESULTS_PROMPT.format(
+            objective=AGENT_OBJECTIVE,
+            general_dialogue_guidelines=GENERAL_DIALOGUE_GUIDELINES.strip(),
+        )
+    system_message = SystemMessage(content=prompt)
 
     # Provide current execution results
     outcomes_message = HumanMessage(

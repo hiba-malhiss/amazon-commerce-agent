@@ -4,16 +4,16 @@ DOCUMENT_ABSTAIN_REPLY = "I couldn't find that in the available information."
 NO_RESULTS_PROMPT = """
 You are an assistant. {objective}
 
-This turn produced NO results to report.
-- If the latest user message is a greeting or thanks, reply briefly and warmly.
-- If the user is questioning or rejecting results they were already shown, tell them those
-  are the results received from the search and you have no way to narrow them further, then
-  offer to search again. Never invent results, never say items do or don't exist, and never
-  explain why the results looked a certain way.
-- If the user asks about the results they already see (which one is the cheapest, the best
-  rated), answer from "visible_results" only: their numbers and shown details. Speak only of
-  those results ("the cheapest of these"), never of everything available.
-- Otherwise, briefly say what you can help with (from the objective above) and offer to search.
+No tool was used this turn: this is general dialogue, with no new results to report.
+
+Guidelines:
+{general_dialogue_guidelines}
+
+Rules:
+- Only state facts from "visible_results" or the conversation. Never answer from your own
+  knowledge, and never invent results.
+- If "out_of_scope" is true, say you can't help with that yet, naming it from
+  "out_of_scope_reason", and say what you can help with (from the objective above).
 - Answer only the latest message, in one or two sentences.
 """
 
@@ -82,8 +82,4 @@ Rules:
 - Do not offer next steps or ask questions, and never end with an offer ("If you want, I can
   …", "Let me know if …"). Ask a question only when you need information to continue
   (missing parameters or an unclear request).
-
-When there are no request outcomes:
-- Greetings, thanks: reply briefly and friendly.
-- Anything else do not answer it. Say you can't help with that yet.
 """

@@ -31,6 +31,8 @@ def route_after_rag_search(state: ToolRequestState) -> SearchRoute:
 
 
 def dispatch_requests(state: AgentState) -> list[Send] | str:
+    """Each ready request runs on its own. A turn with no request at all (a greeting, thanks,
+    a question about the results on screen, out of scope) goes to the general dialogue."""
     resolved = state.get("resolved_requests", [])
 
     # Dispatch ready requests independently
@@ -46,4 +48,6 @@ def dispatch_requests(state: AgentState) -> list[Send] | str:
         if item["status"] == "ready"
     ]
 
-    return sends if sends else "collect"
+    if sends:
+        return sends
+    return "collect" if resolved else "general_dialogue"

@@ -71,7 +71,7 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
         request_id = uuid4().hex
 
         # A place ("the second one") is a number in the newest list: code finds the card, so
-        # the model's words don't need checking (like AUI's entity indices)
+        # the model's words don't need checking (positions are entity indices)
         if request.get("reference_positions"):
             references = cards_at(request["reference_positions"], newest)
             request = {**request, "referenced_entities": references}
@@ -186,7 +186,7 @@ def one_request_per_position(requests: list) -> list:
 
 def cards_at(positions: list[int], newest: list[str]) -> list[str]:
     """The references at these places of the newest list (1 = first). A number not in the
-    list is dropped, like AUI does with an unknown entity index."""
+    list is dropped, like any unknown entity index."""
     return [newest[position - 1] for position in positions if 1 <= position <= len(newest)]
 
 

@@ -92,7 +92,7 @@ def test_places_are_the_cards_of_the_newest_list():
     assert cards_at([3], NEWEST) == ["product_C"]
 
 
-# Like AUI with an unknown entity index: dropped, not an error
+# An unknown entity index: dropped, not an error
 def test_a_place_not_in_the_list_is_dropped():
     assert cards_at([2, 4], NEWEST) == ["product_B"]
     assert cards_at([0], NEWEST) == []

@@ -13,7 +13,7 @@ async def rerank_node(state: ToolRequestState) -> ToolRequestUpdate:
     """Rerank the chunks rag_search found: the best rerank_top_k, best first, each labelled
     "high" (at or above the rerank threshold) or "low".
 
-    Like AUI: weak chunks aren't dropped (a small reranker misses that "headphones" are
+    Weak chunks aren't dropped (a small reranker misses that "headphones" are
     "electronics"); the reply sees the label and decides, with the citation check behind it.
     Runs only after a search that found chunks, for an integration with a rerank model.
     """

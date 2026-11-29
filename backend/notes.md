@@ -211,7 +211,7 @@ Two ideas keep "which result did the user mean?" honest:
    everything).
    *Fix:* a **rerank node** after `rag_search` (local cross-encoder, FastEmbed
    `ms-marco-MiniLM-L-6-v2`): it scores each question–chunk pair, keeps the best
-   `rerank_top_k`, and labels each **high/low** (`rerank_threshold` 0.5), like AUI's HIGH/LOW
+   `rerank_top_k`, and labels each **high/low** (`rerank_threshold` 0.5), as HIGH/LOW
    score labels. The reply (gpt-4.1) sees the label: a low chunk is used only when it states
    the answer itself. The citation check stays as the last guard.
    *First version, replaced:* a hard cut at 0.9 dropped answerable questions whose wording
@@ -238,7 +238,7 @@ Two ideas keep "which result did the user mean?" honest:
     gpt-4.1-mini (3 attempts, incl. a reminder next to the data).
     *Fix:* explicit rules (say how common a point is the way the data does; never end with an
     offer; never append the source text) and **gpt-4.1 for the reply step only**
-    (`RESPOND_LLM_MODEL`; each step has its own model, like AUI). Single-review claims are
+    (`RESPOND_LLM_MODEL`; each step has its own model). Single-review claims are
     rarer now, not gone.
 
 11. **The reply rule named reviews.** It mentioned `customers_say`, stars and reviews, so it
@@ -271,7 +271,7 @@ Two ideas keep "which result did the user mean?" honest:
     as "the first one" / "the second one", and "it" as "the second one", so
     `check_references` refused valid references ("Which item do you mean?").
     *Fix:* references **by place** are numbers (`reference_positions`) that code resolves in
-    the newest list (`cards_at`), like AUI's entity indices: no word check, a number not in
+    the newest list (`cards_at`), as entity indices: no word check, a number not in
     the list is dropped, and several places become one request each
     (`one_request_per_position`). References by name or pronoun keep the word check.
 
@@ -282,6 +282,16 @@ Two ideas keep "which result did the user mean?" honest:
 
 18. **Two rules disagreed:** "present options as a bullet list" overrode "never list the
     cards". *Fix:* the bullet rule excludes the cards (still not fully followed, see below).
+
+19. **A turn with no request showed no tool in the trace** ("Thanks!", "which one is the
+    cheapest?", out of scope), so it wasn't clear what handled it, and its rules were
+    hard-coded in the reply prompt.
+    *Fix:* a turn with no request runs a `general_dialogue` step.
+    Understanding never chooses it. It shows in the trace as a tool with its reason
+    (`no_request`, `visible_results`, `out_of_scope`), and its guidelines
+    (`GENERAL_DIALOGUE_GUIDELINES`, config) are added to the reply prompt. A question that needs
+    a field the results don't show still asks for `product_details`; "the cheapest" doesn't
+    call any tool.
 
 ### Still open (evaluate before fixing)
 
@@ -308,6 +318,8 @@ Two ideas keep "which result did the user mean?" honest:
   `one_request_per_position`, `card_source`
 - `app/agent/utils/entities.py` — `detail_entities` (results not shown as cards)
 - `app/agent/utils/json_values.py` — `cap` (API text limits)
+- `app/agent/nodes/general_dialogue.py`, `routing.dispatch_requests` — the general dialogue;
+  `app/configurations/agent.py` — `GENERAL_DIALOGUE_GUIDELINES`
 - `app/configurations/` — `amazon_product_reviews`, the `product_reviews` entity and tool,
   `search_policies` description, `policies_rag` rerank settings
 - `app/core/settings.py` — `UNDERSTAND_LLM_MODEL`, `RESPOND_LLM_MODEL` (a model per step)

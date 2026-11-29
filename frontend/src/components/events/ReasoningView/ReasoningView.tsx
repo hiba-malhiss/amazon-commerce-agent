@@ -24,6 +24,7 @@ const STEP_TITLE: Record<string, string> = {
   api_call: "API call",
   rag_search: "Knowledge base search",
   missing_info: "Missing information",
+  general_dialogue: "General dialogue",
 };
 
 function isEmpty(value: unknown): boolean {
@@ -267,6 +268,18 @@ function StepDetails({ step }: { step: Step }) {
       return (
         <Details
           rows={[["Ask the user for", data.missing_parameters, tags(data.missing_parameters ?? [], "warning")]]}
+        />
+      );
+    case "general_dialogue":
+      // The turn's tool when no tool was selected: why, and the guidelines added to the reply prompt
+      return (
+        <Details
+          rows={[
+            ["Tool", "general_dialogue", code("general_dialogue")],
+            ["Reason", data.reason, <Tag>{data.reason}</Tag>],
+            ["Visible results", data.visible_results],
+            ["Guidelines", data.guidelines, <pre className="reasoning__content">{data.guidelines}</pre>],
+          ]}
         />
       );
     default:

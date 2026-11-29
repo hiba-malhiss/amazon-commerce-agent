@@ -102,10 +102,10 @@ class RAGIntegrationConfig(IntegrationConfig):
     query_parameter: ParameterCode = "query"
     top_k: int = Field(default=5, gt=0)  # chunks fetched (the candidates, when reranking)
     relevance_threshold: float | None = None  # cosine similarity, 0 to 1
-    # Optional rerank (like AUI's search pipeline): a cross-encoder scores each question-chunk
+    # Optional rerank (a common search pipeline step): a cross-encoder scores each question-chunk
     # pair, which tells "answers it" from "same topic" far better than cosine. The best
     # `rerank_top_k` chunks reach the reply, each labelled "high" (at or above
-    # `rerank_threshold`, 0 to 1) or "low", like AUI's HIGH/LOW score labels.
+    # `rerank_threshold`, 0 to 1) or "low" (HIGH/LOW score labels).
     rerank_model: str | None = None
     rerank_top_k: int = Field(default=5, gt=0)
     rerank_threshold: float | None = None
