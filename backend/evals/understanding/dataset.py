@@ -73,8 +73,27 @@ EXAMPLES = [
     },
     {
         "inputs": {"message": "what's your return policy?"},
-        "outputs": {"requests": [], "out_of_scope": True},
-        "metadata": {"category": "out_of_scope"},
+        "outputs": {
+            "requests": [{"tool": "search_policies", "parameters": {"query": "return"}}],
+            "out_of_scope": False,
+        },
+        "metadata": {"category": "policy"},
+    },
+    {
+        "inputs": {"message": "can I cancel an order after it ships?"},
+        "outputs": {
+            "requests": [{"tool": "search_policies", "parameters": {"query": "cancel"}}],
+            "out_of_scope": False,
+        },
+        "metadata": {"category": "policy"},
+    },
+    {
+        "inputs": {"message": "what's the return policy for headphones?"},
+        "outputs": {
+            "requests": [{"tool": "search_policies", "parameters": {"query": "return"}}],
+            "out_of_scope": False,
+        },
+        "metadata": {"category": "policy"},
     },
     {
         "inputs": {"message": "book me a flight to Paris next week"},

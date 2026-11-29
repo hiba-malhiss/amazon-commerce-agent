@@ -48,7 +48,7 @@ class UnderstandingResult(BaseModel):
         default=None,
         description=(
             "Only when out_of_scope is true: the part that can't be done, in a few words "
-            "(e.g. 'return policy question: no tool for store policies'). Otherwise null."
+            "(e.g. 'flight booking: no travel tool'). Otherwise null."
         ),
     )
 
