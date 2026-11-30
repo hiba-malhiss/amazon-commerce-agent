@@ -16,10 +16,12 @@ from fastembed.rerank.cross_encoder import TextCrossEncoder
 
 from app.agent.schemas.resolution import RetrievedChunks
 
+
 # Python بتنشئ الـModel وبتحتفظ فيها بالذاكرة.
 @cache
 def _cross_encoder(model_name: str) -> TextCrossEncoder:
     return TextCrossEncoder(model_name=model_name)
+
 
 # تحويل كل رقم إلى قيمة بين 0 و1
 def _probability(logit: float) -> float:
