@@ -13,7 +13,16 @@ class ExtractedParameter(BaseModel):
 class Request(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question: str
-    tool: str
+    tool: str | None = None
+    out_of_scope: bool = Field(
+        default=False,
+        description=(
+            "True when no available tool can do this task: leave tool empty, and in question "
+            "say in a few words what can't be done (e.g. 'flight booking'). Never for a "
+            "question answered from the visible results (which one is the cheapest): that "
+            "makes no request at all."
+        ),
+    )
     reference_positions: list[int] = Field(
         default_factory=list,
         description=(
@@ -37,20 +46,6 @@ class Request(BaseModel):
 class UnderstandingResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     requests: list[Request]
-    out_of_scope: bool = Field(
-        default=False,
-        description=(
-            "True if the message asks for something no available tool can do "
-            "False for greetings, thanks"
-        ),
-    )
-    out_of_scope_reason: str | None = Field(
-        default=None,
-        description=(
-            "Only when out_of_scope is true: the part that can't be done, in a few words "
-            "(e.g. 'flight booking: no travel tool'). Otherwise null."
-        ),
-    )
 
 
 def understanding_schema(references: list[str]) -> type[UnderstandingResult]:
