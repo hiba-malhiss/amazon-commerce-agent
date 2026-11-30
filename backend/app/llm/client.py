@@ -36,3 +36,5 @@ class LLMClient:
 llm_client = LLMClient(settings.understand_llm_model)
 # The reply
 respond_llm_client = LLMClient(settings.respond_llm_model)
+# The results check
+results_check_llm_client = LLMClient(settings.results_check_llm_model)

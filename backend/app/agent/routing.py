@@ -4,10 +4,12 @@ from langgraph.types import Send
 
 from app.agent.state import AgentState, ToolRequestState
 from app.configurations.integrations.registry import tool_integration
-from app.configurations.schemas import RAGIntegrationConfig
+from app.configurations.schemas import APIIntegrationConfig, RAGIntegrationConfig
 
 type ToolRoute = Literal["api_call", "rag_search", "missing_info", "fail"]
 type SearchRoute = Literal["rerank", "done"]
+type ApiRoute = Literal["check_results", "done"]
+type CheckRoute = Literal["api_call", "done"]
 
 
 def route_after_params_check(state: ToolRequestState) -> ToolRoute:
@@ -28,6 +30,32 @@ def route_after_rag_search(state: ToolRequestState) -> SearchRoute:
     found_chunks = outcome is not None and outcome["status"] == "success"
     has_reranker = isinstance(integration, RAGIntegrationConfig) and integration.rerank_model
     return "rerank" if found_chunks and has_reranker else "done"
+
+
+def route_after_api_call(state: ToolRequestState) -> ApiRoute:
+    """Check the results of a call that found some and used a parameter its integration's
+    results check can drop (e.g. a sorted search): only then can a retry change them. A retry's
+    call always goes back to the check, which keeps the first results if it found nothing."""
+    if state.get("retries", 0) > 0:
+        return "check_results"
+    outcome = state.get("outcome")
+    integration = tool_integration(state["request"]["tool"])
+    if (
+        outcome is None
+        or outcome["status"] != "success"
+        or not isinstance(integration, APIIntegrationConfig)
+        or integration.results_check is None
+        or not (outcome["result"] or {}).get("entities")
+    ):
+        return "done"
+    parameters = state["request"]["parameters"]
+    used = any(parameters.get(code) is not None for code in integration.results_check.drop_on_retry)
+    return "check_results" if used else "done"
+
+
+def route_after_check_results(state: ToolRequestState) -> CheckRoute:
+    """Back to the integration when the check dropped parameters to search again."""
+    return "api_call" if state.get("next_step") == "retry" else "done"
 
 
 def dispatch_requests(state: AgentState) -> list[Send] | str:

@@ -47,8 +47,9 @@ class AgentStateUpdate(TypedDict, total=False):
     out_of_scope_reason: str | None
 
 
-# params_check decides missing / ready ("integration"); routing picks the integration node
-type ToolStep = Literal["integration", "missing_info", "fail"]
+# params_check decides missing / ready ("integration"); routing picks the integration node.
+# check_results decides "retry" (back to the integration) or "done"
+type ToolStep = Literal["integration", "missing_info", "fail", "retry", "done"]
 
 
 class ToolRequestState(TypedDict):
@@ -58,12 +59,19 @@ class ToolRequestState(TypedDict):
     next_step: NotRequired[ToolStep]
     error: NotRequired[str]
     outcome: NotRequired[RequestOutcome]
+    retries: NotRequired[int]  # integration calls run again by check_results
+    dropped_parameters: NotRequired[list[str]]  # what the retry ran without
+    checked_outcome: NotRequired[RequestOutcome]  # the first call's outcome, before a retry
 
 
 class ToolRequestUpdate(TypedDict, total=False):
     """What any tool-workflow node may return: a partial ToolRequestState."""
 
+    request: ResolvedRequestData
     missing_parameters: list[str]
     next_step: ToolStep
     error: str
     outcome: RequestOutcome
+    retries: int
+    dropped_parameters: list[str]
+    checked_outcome: RequestOutcome

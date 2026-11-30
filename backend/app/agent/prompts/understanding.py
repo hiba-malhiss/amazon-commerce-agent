@@ -51,7 +51,9 @@ SCOPE
   user is asked for it.
 - A question answered only by comparing the visible results by the details they show
   (which one is the cheapest, the best rated) needs no request and is not out of scope:
-  the reply answers it from the visible results. Never search again for it.
+  the reply answers it from the visible results. Never search again for it. Asking for a
+  new search in an order ("the cheapest tv", "best rated headphones") is a search with
+  that order.
 - For mixed requests, retain supported tasks and identify
   the unsupported part.
 

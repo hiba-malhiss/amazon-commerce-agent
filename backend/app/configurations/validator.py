@@ -102,6 +102,24 @@ def validate_config() -> None:
                     f"Integration '{integration.code}' references unknown parameter '{code}'"
                 )
 
+        # A results check reads each result's label and retries without parameters the
+        # integration sends
+        if (check := integration.results_check) is not None:
+            mapping = integration.entity_mapping
+            entity = entities_by_code.get(mapping.entity_code) if mapping else None
+            label = entity.label_parameter if entity else None
+            if label is None or label not in mapping.field_mapping:
+                raise ValueError(
+                    f"Integration '{integration.code}' checks results with no mapped label"
+                )
+            sent = set(integration.query_params.values()) | set(integration.payload.values())
+            unknown = {*check.drop_on_retry, check.match_parameter} - sent
+            if unknown:
+                raise ValueError(
+                    f"Integration '{integration.code}' checks results with unmapped "
+                    f"parameters: {sorted(unknown)}"
+                )
+
         # Skip integrations without entity mapping
         if integration.entity_mapping is None:
             continue

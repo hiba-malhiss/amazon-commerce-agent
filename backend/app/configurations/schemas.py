@@ -60,6 +60,20 @@ class EntityMappingConfig(BaseModel):
     show_as_cards: bool = True
 
 
+class ResultsCheckConfig(BaseModel):
+    """A check that a search's results are the kind of item asked for, run only when the
+    search used one of `drop_on_retry` (e.g. a sort: sorting a broad keyword by price returns
+    cheap accessories). With too few matches the search runs again without those parameters,
+    since that's the only fix there is; the user's own limits (e.g. a price) stay."""
+
+    drop_on_retry: list[ParameterCode] = Field(min_length=1)
+    # The parameter that names what each result must be (e.g. the product name); each result
+    # is checked by its entity's label (e.g. its title)
+    match_parameter: ParameterCode
+    # At least this many matching results keep the search as it is
+    min_matches: int = Field(default=3, gt=0)
+
+
 class AuthenticationConfig(BaseModel):
     type: Literal["none", "api_key", "basic"] = "none"
 
@@ -96,6 +110,7 @@ class APIIntegrationConfig(IntegrationConfig):
     query_params: dict[str, ParameterCode] = Field(default_factory=dict)
     payload: dict[str, ParameterCode] = Field(default_factory=dict)
     entity_mapping: EntityMappingConfig | None = None
+    results_check: ResultsCheckConfig | None = None
     authentication: AuthenticationConfig = Field(default_factory=AuthenticationConfig)
 
 
