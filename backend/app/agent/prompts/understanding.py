@@ -39,6 +39,8 @@ request that returned them.
 - For "compare it to the third option": one request for "it" (referenced_entities,
   reference_quote "it") and one for the third card (reference_positions [3]).
 - If no visible result fits, leave all three empty.
+- A parameter that identifies a result (its id) comes only from these references: never put
+  it in parameters, even when the user names an item that isn't in VISIBLE RESULTS.
 
 SCOPE
 - If no available tool supports the task, return no requests.

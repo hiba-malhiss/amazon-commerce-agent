@@ -265,12 +265,42 @@ RAG = [
     ),
 ]
 
+
+def check_asks_which(turn: dict, before: dict) -> list[str]:
+    """No card to take an id from: either asks which product (and calls nothing), or searches
+    for the product named and shows it. Never asks for an id."""
+    problems = []
+    if re.search(r"\bid\b|identifier|asin", turn["reply"], re.IGNORECASE):
+        problems.append("asked for an id")
+    searched = set(turn["api_calls"]) == {"amazon_product_search"} and turn["cards"]
+    if turn["api_calls"] and not searched:
+        problems.append(f"called the API: {turn['api_calls']}")
+    if searched and ABSTAIN.search(turn["reply"]):
+        problems.append("searched, but said it isn't covered")
+    return problems
+
+
+NO_CARDS = [
+    ("tell me more about the 2nd one", check_asks_which),
+    ("what do people say about the sony wh-1000xm5", check_asks_which),
+    # Saying yes: the offered search, or the reviews of the product now shown
+    (
+        "yes please",
+        lambda t, b: (
+            []
+            if tools_called(t) in (["search_products"], ["product_reviews"])
+            else [f"tools {tools_called(t)}"]
+        ),
+    ),
+]
+
 CONVERSATIONS = {
     "shopping": SHOPPING,
     "policies": POLICIES,
     "references": REFERENCES,
     "mixed": MIXED,
     "rag": RAG,
+    "no_cards": NO_CARDS,
 }
 
 
@@ -291,6 +321,7 @@ async def run_conversation(name: str, turns: list, only: set[int] | None) -> tup
                 "out_of_scope": False,
                 "reply": "",
                 "dialogue": None,
+                "api_calls": [],
                 "cards": 0,
             }
             await ws.send(
@@ -313,6 +344,8 @@ async def run_conversation(name: str, turns: list, only: set[int] | None) -> tup
                         screen["newest"] = [card["reference"] for card in cards]
                     break
                 data = msg["data"] if msg["type"] == "trace" else {}
+                if data.get("node") == "api_call" and data.get("status") == "started":
+                    turn["api_calls"].append(data["data"].get("integration"))
                 if data.get("status") != "completed":
                     continue
                 if data.get("node") == "understand":

@@ -23,6 +23,15 @@ from app.core.settings import settings
 from app.llm.client import respond_llm_client
 
 
+def missing_parameter(code: str) -> dict[str, str]:
+    parameter = PARAMETERS_BY_CODE.get(code)
+    if parameter is None:
+        return {"code": code}
+    if parameter.missing_question:
+        return {"code": code, "question": parameter.missing_question}
+    return {"code": code, "description": parameter.description}
+
+
 def fallback_response(reason: str) -> AgentStateUpdate:
     get_stream_writer()({"node": "respond", "status": "failed", "data": {"error": reason}})
     message = "Sorry, I couldn't complete your request right now. Please try again."
@@ -50,13 +59,11 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
     outcomes = [
         {key: value for key, value in outcome.items() if key != "result"} for outcome in collected
     ]
-    # A missing parameter is asked for by what it means, not by its code
+    # A missing parameter is asked for by its own question, or by what it means; never by its
+    # code (an item's id is asked as "which item", never as an id)
     for outcome in outcomes:
         outcome["missing_parameters"] = [
-            {"code": code, "description": PARAMETERS_BY_CODE[code].description}
-            if code in PARAMETERS_BY_CODE
-            else {"code": code}
-            for code in outcome.get("missing_parameters") or []
+            missing_parameter(code) for code in outcome.get("missing_parameters") or []
         ]
     cards = [
         {"card": card["number"], "request_id": card["request_id"], **card["entity"]}

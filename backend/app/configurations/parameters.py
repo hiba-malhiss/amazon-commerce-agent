@@ -34,6 +34,11 @@ PARAMETERS = [
         name="Product ID",
         type="string",
         description="Unique product identifier from the provider",
+        missing_question=(
+            "Which product do you mean? If the user named it, offer to search for it by that "
+            "name (they can then pick it from the results); otherwise ask for its name, or its "
+            "number if it is one of the results shown. Never ask for an id or identifier."
+        ),
     ),
     ParameterConfig(
         code="product_name",

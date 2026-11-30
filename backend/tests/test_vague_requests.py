@@ -27,4 +27,4 @@ def test_understanding_makes_the_request_without_an_unclear_required_value():
 
 
 def test_the_reply_asks_with_suggestions():
-    assert "suggest\n  two or three values that fit their need" in GENERATE_RESPONSE_PROMPT
+    assert "\n  suggest two or three values that fit their need" in GENERATE_RESPONSE_PROMPT
