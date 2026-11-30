@@ -145,3 +145,30 @@ def entity_brief(entity: MappedEntity) -> dict[str, JsonValue]:
         for code, value in brief.items()
         if value is not None
     }
+
+
+def visible_extremes(cards: list[dict[str, JsonValue]]) -> dict[str, dict]:
+    """For each number the visible cards show (e.g. a price, a rating): the highest and lowest
+    value and the cards that have it. Code supplies it, so the reply doesn't compare a long
+    list by eye. Cards without a value are left out."""
+    extremes: dict[str, dict] = {}
+    codes = dict.fromkeys(code for card in cards for code in card if code != "number")
+    for code in codes:
+        values = {
+            card["number"]: card[code]
+            for card in cards
+            if isinstance(card.get(code), int | float) and not isinstance(card.get(code), bool)
+        }
+        if not values:
+            continue
+
+        extremes[code] = {
+            "highest": cards_with(values, max(values.values())),
+            "lowest": cards_with(values, min(values.values())),
+        }
+    return extremes
+
+
+def cards_with(values: dict[int, float], value: float) -> dict:
+    """The value and the numbers of the cards that have it."""
+    return {"value": value, "numbers": [n for n, v in values.items() if v == value]}

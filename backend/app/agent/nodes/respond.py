@@ -15,7 +15,12 @@ from app.agent.prompts.generate_response import (
 from app.agent.schemas.response import DocumentResponse
 from app.agent.state import AgentState, AgentStateUpdate
 from app.agent.utils.citations import valid_citations
-from app.agent.utils.entities import detail_entities, numbered_cards, visible_briefs
+from app.agent.utils.entities import (
+    detail_entities,
+    numbered_cards,
+    visible_briefs,
+    visible_extremes,
+)
 from app.agent.utils.prompts import emit_prompt
 from app.configurations.agent import AGENT_OBJECTIVE, GENERAL_DIALOGUE_GUIDELINES
 from app.configurations.parameters import PARAMETERS_BY_CODE
@@ -120,6 +125,7 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
                     "cards": cards,
                     "documents": documents,
                     "visible_results": visible_results,
+                    "visible_extremes": visible_extremes(visible_results),
                     "details": details,
                     "out_of_scope": state.get("out_of_scope", False),
                     "out_of_scope_reason": state.get("out_of_scope_reason"),

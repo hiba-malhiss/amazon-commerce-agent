@@ -10,8 +10,8 @@ Guidelines:
 {general_dialogue_guidelines}
 
 Rules:
-- Only state facts from "visible_results" or the conversation. Never answer from your own
-  knowledge, and never invent results.
+- Only state facts from "visible_results", "visible_extremes" or the conversation. Never
+  answer from your own knowledge, and never invent results.
 - If "out_of_scope" is true, say you can't help with that yet, naming it from
   "out_of_scope_reason", and say what you can help with (from the objective above).
 - Answer only the latest message, in one or two sentences.
