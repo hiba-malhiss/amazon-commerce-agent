@@ -100,6 +100,15 @@ EXAMPLES = [
         "outputs": {"requests": [], "out_of_scope": True},
         "metadata": {"category": "out_of_scope"},
     },
+    # A need, not a kind of item: a search without the product name, so the user is asked
+    {
+        "inputs": {"message": "I need a gift for my dad"},
+        "outputs": {
+            "requests": [{"tool": "search_products", "parameters": {}}],
+            "out_of_scope": False,
+        },
+        "metadata": {"category": "vague"},
+    },
     # Mixed: the supported part is still searched
     {
         "inputs": {"message": "book me a flight and show me laptops"},

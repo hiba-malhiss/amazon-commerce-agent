@@ -8,6 +8,7 @@ from app.agent.schemas.understanding import UnderstandingResult, understanding_s
 from app.agent.state import AgentState, AgentStateUpdate
 from app.agent.utils.entities import visible_briefs
 from app.agent.utils.prompts import emit_prompt
+from app.configurations.agent import AGENT_OBJECTIVE
 from app.configurations.parameters import PARAMETERS
 from app.configurations.tools.registry import TOOLS
 from app.core.settings import settings
@@ -82,6 +83,7 @@ async def understand_node(state: AgentState) -> AgentStateUpdate:
     # Build Understanding context
     system_message = SystemMessage(
         content=UNDERSTANDING_PROMPT.format(
+            objective=AGENT_OBJECTIVE,
             parameters=parameters,
             tools=tools,
             recent_requests=recent_requests,

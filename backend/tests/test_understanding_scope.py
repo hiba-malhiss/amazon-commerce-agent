@@ -9,15 +9,23 @@ ISSUE: "book me a flight and show me laptops" dropped the laptops search: one `o
 for the whole message read as "this turn is unsupported". Out of scope is now per request: the
 unsupported task is a request with out_of_scope true and no tool, and code removes it from the
 requests and sets the turn's out_of_scope and reason from it.
+
+ISSUE: "I need a gift for my dad" was called out of scope: Understanding didn't see the agent's
+objective, and the tool's description said "by product name". It now sees the objective, and
+the description (config) says a need is searched for too.
 """
 
 import asyncio
 
+import pytest
 from langchain_core.messages import HumanMessage
 
 from app.agent.nodes import understand as module
+from app.agent.prompts.understanding import UNDERSTANDING_PROMPT
 from app.agent.schemas.understanding import Request, UnderstandingResult
+from app.configurations.agent import AGENT_OBJECTIVE
 from app.configurations.tools.registry import TOOLS
+from app.configurations.tools.search_products import SEARCH_PRODUCTS
 from evals.understanding.dataset import EXAMPLES
 
 
@@ -75,3 +83,22 @@ def test_a_greeting_is_not_out_of_scope(monkeypatch):
     assert update["requests"] == []
     assert update["out_of_scope"] is False
     assert update["out_of_scope_reason"] is None
+
+
+def test_understanding_sees_the_objective():
+    assert "{objective}" in UNDERSTANDING_PROMPT
+    assert (
+        UNDERSTANDING_PROMPT.format(
+            objective=AGENT_OBJECTIVE,
+            parameters="",
+            tools="",
+            recent_requests="",
+            visible_results="",
+        ).count(AGENT_OBJECTIVE)
+        == 1
+    )
+
+
+@pytest.mark.parametrize("word", ["need", "gift"])
+def test_the_search_tool_covers_a_need(word):
+    assert word in SEARCH_PRODUCTS.description.lower()

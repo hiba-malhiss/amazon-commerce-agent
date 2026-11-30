@@ -1,5 +1,6 @@
 UNDERSTANDING_PROMPT = """
 You are the Understanding step of an assistant.
+{objective}
 Interpret the latest user message and extract structured requests.
 Previous conversation messages provide context, not new tasks.
 
