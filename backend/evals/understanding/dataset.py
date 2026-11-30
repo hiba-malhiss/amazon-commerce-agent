@@ -100,6 +100,15 @@ EXAMPLES = [
         "outputs": {"requests": [], "out_of_scope": True},
         "metadata": {"category": "out_of_scope"},
     },
+    # Mixed: the supported part is still searched
+    {
+        "inputs": {"message": "book me a flight and show me laptops"},
+        "outputs": {
+            "requests": [{"tool": "search_products", "parameters": {"product_name": "laptop"}}],
+            "out_of_scope": True,
+        },
+        "metadata": {"category": "mixed"},
+    },
     {
         "inputs": {"message": "hi there!"},
         "outputs": {"requests": [], "out_of_scope": False},
