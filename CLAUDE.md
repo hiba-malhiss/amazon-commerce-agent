@@ -56,4 +56,11 @@ Tools, parameters, integrations (REST via SearchAPI.io, or RAG), entities and kn
 - Migrations: Alembic in `backend/migrations/`. Settings come from `backend/.env` (template: `.env.example`) through `app/core/settings.py`.
 
 ## Conventions
+- **Write code clearly and simply.** `nodes/check_results.py` shows the style:
+  - Return early for cases that don't apply, and name shared results once (`done = {"next_step": "done"}`).
+  - Keep one flat path through the node. Avoid nested branches and duplicated handling per case.
+  - Use a small local helper for repeated boilerplate, such as `log(status, **data)` for stream events.
+  - Spell out conditions as plain boolean checks. Don't use dense comprehensions or conditional unpacking (`**({...} if x else {})`) when an `if` reads better.
+  - Keep docstrings and comments short: what the code does, not the history behind it.
+  - Prefer fewer, clearer lines over clever ones.
 Commit messages are short, lowercase, plain-English descriptions of the behavior change (e.g. "fill a missing price from the product's details, and show it when still missing").
