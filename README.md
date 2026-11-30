@@ -20,6 +20,7 @@ flowchart TD
     R -->|one Send per request| TW[tool_workflow]
     subgraph TW[tool_workflow · per request]
         PC[params_check] -->|integration| API[api_call]
+        API -->|sorted search| CR[check_results]
         PC -->|integration| RAG[rag_search]
         PC -->|missing_info| MI[missing_info]
     end
@@ -34,7 +35,8 @@ flowchart TD
   parameters from referenced cards, and asks for clarification when a reference is ambiguous.
 - **tool_workflow** (a subgraph, run per request, up to `MAX_PARALLEL_TOOLS` at once) —
   `params_check` validates required parameters, then routes to:
-  - **api_call** — REST integrations (Amazon product search / details via SearchAPI.io),
+  - **api_call** — REST integrations (Amazon product search / details via SearchAPI.io);
+    a sorted search then goes through **check_results** (see *Design decisions*),
   - **rag_search** — retrieval over a knowledge base (store policies),
   - **missing_info** — asks the user for the missing parameters.
 - **collect** — gathers outcomes, builds the numbered cards, and updates the entities the
@@ -152,11 +154,14 @@ are all tunable — see `.env.example`.
   shows up in the respond guard (never state product facts without an outcome).
 - **Keep prompts domain‑general.** The agent's objective text is config (`configurations/agent.py`)
   and injected into the prompts, so the prompts don't hard‑code "Amazon" or specific policies.
-- **Product‑search sort was removed.** Sorting a broad keyword by price on the provider side
-  returned irrelevant cheap accessories (a $3 "TV sticker" for "cheapest tv"). Prompt‑only
-  attempts to detect and recover from this proved unreliable across many tests, so the fix
-  was to **stop sending the sort to the API** (search by relevance) and document it, rather
-  than add fragile rules. Relevance‑aware sorting over the results is a future option.
+- **Sorted search is checked, not trusted.** Sorting a broad keyword by price on the provider
+  side returns cheap accessories (a $3 "TV sticker" for "cheapest tv"), and prompt‑only fixes
+  proved unreliable. So a search that used a parameter listed in its integration's
+  `results_check.drop_on_retry` (the sort) goes through **check_results**: one small LLM call
+  says which titles are the item asked for. With too few matches, the search runs again
+  without those parameters (the user's price limits stay), and the reply is told the order
+  was dropped, so it says "the cheapest of these results", never of everything. A local
+  cross‑encoder was tried first: it scored "tv" against TV stickers as high as against TVs.
 - **Background indexing with a real queue.** Uploads hand off to Celery (survives restarts,
   retries transient failures with backoff) instead of in‑process background tasks; progress
   streams to the UI over Redis pub/sub + WebSocket.
@@ -193,8 +198,9 @@ They cover Understanding (message → requests) and entity‑reference resolutio
 
 ## Known limitations
 
-- **Product‑search relevance** is the provider's keyword match; broad terms can still return
-  accessories. "Cheapest of relevant" isn't implemented (see *Design decisions*).
+- **Product‑search relevance** is the provider's keyword match; unsorted broad terms can still
+  return accessories (only sorted searches are checked, see *Design decisions*). When a sorted
+  search is retried, its results keep the provider's relevance order, not price order.
 - **Meta‑questions** like "why am I not seeing TVs?" route inconsistently (no tool answers
   them) — handled by the grounding guard so they never hallucinate, but not by true intent
   understanding.

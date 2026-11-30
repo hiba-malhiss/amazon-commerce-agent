@@ -2,6 +2,7 @@ from app.configurations.schemas import (
     APIIntegrationConfig,
     AuthenticationConfig,
     EntityMappingConfig,
+    ResultsCheckConfig,
 )
 
 AMAZON_PRODUCT_SEARCH = APIIntegrationConfig(
@@ -18,8 +19,7 @@ AMAZON_PRODUCT_SEARCH = APIIntegrationConfig(
         "currency": "currency",
         "price_min": "min_price",
         "price_max": "max_price",
-        # "sort_by": "sort" removed for now: sorting a broad keyword by price on the API side
-        # returns irrelevant cheap accessories (a $3 sticker for "cheapest tv").
+        "sort_by": "sort",
         "page": "page",
     },
     entity_mapping=EntityMappingConfig(
@@ -35,6 +35,12 @@ AMAZON_PRODUCT_SEARCH = APIIntegrationConfig(
             "image": "thumbnail",
             "link": "link",
         },
+    ),
+    # Sorting a broad keyword by price returns cheap accessories (a $3 sticker for "cheapest
+    # tv"): a sorted search whose results are mostly other items runs again without the sort
+    results_check=ResultsCheckConfig(
+        drop_on_retry=["sort"],
+        match_parameter="product_name",
     ),
     authentication=AuthenticationConfig(
         type="api_key",

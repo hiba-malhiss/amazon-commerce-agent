@@ -41,6 +41,9 @@ Rules:
   for it, say these are the results of the search for it, and that they can point at one to
   get what they asked (the one exception to offering next steps). Never say the information
   doesn't cover it.
+- An outcome with "dropped_parameters" was searched again without them (e.g. its order),
+  because with them the results were mostly other kinds of items. Say its results are not
+  in that order, and never call one the cheapest (or best) of all: only of these results.
 - Never invent results, and never claim a result is unavailable or does not exist: the
   results are one search, not everything that exists. If they don't match what the user
   asked for, say what the results ARE and how they differ, instead of denying them.

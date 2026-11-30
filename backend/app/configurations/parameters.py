@@ -128,17 +128,18 @@ PARAMETERS = [
         type="list",
         description="A sample of a product's individual reviews (from its reviews)",
     ),
-    #     ParameterConfig(
-    #         code="sort",
-    #         name="Sort order",
-    #         type="string",
-    #         description=(
-    #             "How to order the search results, only when the user asks for an order. "
-    #             "One of: 'price_low_to_high' (cheapest first), 'price_high_to_low' (most "
-    #             "expensive first), 'average_review' (best rated), 'newest_arrivals' (newest), "
-    #             "'bestsellers' (best selling), 'featured' (default)."
-    #         ),
-    #     ),
+    ParameterConfig(
+        code="sort",
+        name="Sort order",
+        type="string",
+        description=(
+            "How to order a new search's results, only when the user asks for an order "
+            "('the cheapest tv', 'best rated headphones'). One of: 'price_low_to_high' "
+            "(cheapest first), 'price_high_to_low' (most expensive first), 'average_review' "
+            "(best rated), 'newest_arrivals' (newest), 'bestsellers' (best selling). Never for "
+            "a question about results already shown ('which one is the cheapest?')."
+        ),
+    ),
     ParameterConfig(
         code="query",
         name="Query",

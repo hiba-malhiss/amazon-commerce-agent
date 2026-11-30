@@ -4,6 +4,8 @@ is saved as a thread you can open in the UI, with a check per turn on what the a
 - policies:   store policy questions, answered or "not covered"
 - references: "the last one", a second search, "the best rated", the newest list's numbers
 - mixed:      thanks, two tasks in one message, out of scope, half supported
+- cheapest:   a sorted search ("cheapest tv") is checked and searched again without the sort
+              when its results are accessories; a product not on screen is asked about by name
 - rag:        policy questions to answer (incl. ones worded unlike the policy: "headphones" vs
               "electronics") and to refuse without inventing a rule ("cancel after it ships")
 
@@ -266,6 +268,35 @@ RAG = [
 ]
 
 
+def check_sorted(turn: dict, before: dict, sort: str, kept: dict | None = None) -> list[str]:
+    """A new search in an order: searched with that sort, and its results checked."""
+    problems = check_tools(turn, {"search_products"})
+    sorts = [r["request"]["parameters"].get("sort") for r in turn["resolved"]]
+    if sort not in sorts:
+        problems.append(f"sort {sorts}, expected {sort}")
+    if not turn["checked"]:
+        problems.append("no check_results step")
+    # The check retries once only, back through api_call, without the sort
+    searches = [q for code, q in turn["api_calls_params"] if code == "amazon_product_search"]
+    if len(searches) > 2:
+        problems.append(f"searched {len(searches)} times: retried more than once")
+    if len(searches) == 2 and "sort_by" in searches[1]:
+        problems.append(f"the retry kept the sort: {searches[1]}")
+    retried = any(c.get("retrying_without") for c in turn["checked"])
+    if retried != (len(searches) == 2):
+        problems.append(f"check said retry={retried} but searched {len(searches)} times")
+    if kept:
+        params = [r["request"]["parameters"] for r in turn["resolved"]]
+        problems += [
+            f"lost {k}={v}: {params}"
+            for k, v in kept.items()
+            if not any(p.get(k) == v for p in params)
+        ]
+    if not turn["cards"]:
+        problems.append("no results shown")
+    return problems
+
+
 def check_asks_which(turn: dict, before: dict) -> list[str]:
     """No card to take an id from: either asks which product (and calls nothing), or searches
     for the product named and shows it. Never asks for an id."""
@@ -279,6 +310,21 @@ def check_asks_which(turn: dict, before: dict) -> list[str]:
         problems.append("searched, but said it isn't covered")
     return problems
 
+
+CHEAPEST = [
+    # Sorted by price, "tv" returns stickers and remotes: searched again without the sort
+    ("whats the cheapest tv", lambda t, b: check_sorted(t, b, "price_low_to_high")),
+    (
+        "cheapest tv under 300",
+        lambda t, b: check_sorted(t, b, "price_low_to_high", {"max_price": 300}),
+    ),
+    (
+        "show me the best rated noise cancelling headphones",
+        lambda t, b: check_sorted(t, b, "average_review"),
+    ),
+    # A place past the last card: asked about, not run without an id
+    ("tell me about the 40th one", check_asks_which),
+]
 
 NO_CARDS = [
     ("tell me more about the 2nd one", check_asks_which),
@@ -300,6 +346,7 @@ CONVERSATIONS = {
     "references": REFERENCES,
     "mixed": MIXED,
     "rag": RAG,
+    "cheapest": CHEAPEST,
     "no_cards": NO_CARDS,
 }
 
@@ -321,7 +368,9 @@ async def run_conversation(name: str, turns: list, only: set[int] | None) -> tup
                 "out_of_scope": False,
                 "reply": "",
                 "dialogue": None,
+                "checked": [],
                 "api_calls": [],
+                "api_calls_params": [],
                 "cards": 0,
             }
             await ws.send(
@@ -346,12 +395,17 @@ async def run_conversation(name: str, turns: list, only: set[int] | None) -> tup
                 data = msg["data"] if msg["type"] == "trace" else {}
                 if data.get("node") == "api_call" and data.get("status") == "started":
                     turn["api_calls"].append(data["data"].get("integration"))
+                    turn["api_calls_params"].append(
+                        (data["data"].get("integration"), data["data"].get("query_params") or {})
+                    )
                 if data.get("status") != "completed":
                     continue
                 if data.get("node") == "understand":
                     turn["out_of_scope"] = bool(data["data"].get("out_of_scope"))
                 if data.get("node") == "request_resolver":
                     turn["resolved"] = data["data"].get("requests", [])
+                if data.get("node") == "check_results":
+                    turn["checked"].append(data["data"])
                 if data.get("node") == "general_dialogue":
                     turn["dialogue"] = data["data"].get("reason")
             problems = check(turn, before) + check_dialogue(turn)
@@ -362,6 +416,16 @@ async def run_conversation(name: str, turns: list, only: set[int] | None) -> tup
                 print(f"      - {problem}")
             if turn["dialogue"]:
                 print(f"      general_dialogue: {turn['dialogue']}")
+            for checked in turn["checked"]:
+                print(
+                    f"      check_results (retry {checked.get('retry', 0)}): "
+                    f"{checked.get('matches')} matched"
+                    + (
+                        f", retrying without {checked['retrying_without']}"
+                        if checked.get("retrying_without")
+                        else ""
+                    )
+                )
             print(f"      reply: {turn['reply'][:300]}")
     print(f"\n{name}: {run - failures}/{run} turns passed")
     print(f"Open it in the app: {UI}/{thread_id}")

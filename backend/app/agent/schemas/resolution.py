@@ -106,3 +106,5 @@ class RequestOutcome(TypedDict):
     missing_parameters: list[str]
     error: str | None
     status_code: NotRequired[int | None]  # HTTP status of the API call (set by api_call only)
+    # Parameters a search ran again without, because its results were other items (check_results)
+    dropped_parameters: NotRequired[list[str]]
