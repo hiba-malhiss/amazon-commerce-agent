@@ -32,8 +32,11 @@ def params_check_node(state: ToolRequestState) -> ToolRequestUpdate:
             },
         }
 
-    # Find required parameters with missing values
-    missing = [code for code in tool.required_parameters if request["parameters"].get(code) is None]
+    # Find required parameters with missing values (a blank text is missing too: an empty id
+    # once reached the API as `asin=`)
+    missing = [
+        code for code in tool.required_parameters if is_missing(request["parameters"].get(code))
+    ]
     next_step = "missing_info" if missing else "integration"
 
     # Parameter values are omitted; the api_call / rag_search event shows what is sent.
@@ -51,3 +54,7 @@ def params_check_node(state: ToolRequestState) -> ToolRequestUpdate:
         }
     )
     return {"missing_parameters": missing, "next_step": next_step}
+
+
+def is_missing(value: object) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())

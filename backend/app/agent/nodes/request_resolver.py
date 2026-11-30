@@ -11,10 +11,16 @@ from app.agent.schemas.resolution import (
 from app.agent.state import AgentState, AgentStateUpdate
 from app.agent.utils.entities import entity_label, merge_references
 from app.agent.utils.references import check_references
+from app.configurations.entities.registry import ENTITIES
 from app.configurations.integrations.registry import tool_integration
 from app.configurations.schemas import RAGIntegrationConfig
 from app.configurations.tools.registry import TOOLS_BY_CODE
 from app.core.settings import settings
+
+# Parameters that identify a shown item (e.g. product_id): only a referenced card supplies them
+IDENTIFIER_PARAMETERS = {
+    entity.identifier_parameter for entity in ENTITIES if entity.identifier_parameter
+}
 
 
 # validate and merge the follow up requests & add request id
@@ -73,6 +79,12 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
         # A place ("the second one") is a number in the newest list: code finds the card, so
         # the model's words don't need checking (positions are entity indices)
         if request.get("reference_positions"):
+            question = place_question(request["reference_positions"], newest)
+            if question:
+                resolved_requests.append(
+                    {"id": request_id, "status": "needs_clarification", "error": question}
+                )
+                continue
             references = cards_at(request["reference_positions"], newest)
             request = {**request, "referenced_entities": references}
 
@@ -117,8 +129,11 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
             dict(previous["request"]["parameters"]) if previous else {}
         )
 
-        # Apply parameter changes
+        # Apply parameter changes. An item's identifier the model wrote itself is a guess (an
+        # empty one reached the API): only a referenced card supplies it, below
         for param in request["parameters"]:
+            if param["operation"] == "set" and param["code"] in IDENTIFIER_PARAMETERS:
+                continue
             if param["operation"] == "set":
                 parameters[param["code"]] = param["value"]
 
@@ -184,9 +199,19 @@ def one_request_per_position(requests: list) -> list:
     return split
 
 
+def place_question(positions: list[int], newest: list[str]) -> str | None:
+    """A place that isn't on screen ("the 2nd one" with no results, "the 15th" of 10) is asked
+    about, instead of being dropped and the request run without its item."""
+    if not newest:
+        return "There are no results on screen yet. Which item do you mean?"
+    if any(not 1 <= position <= len(newest) for position in positions):
+        return f"There are only {len(newest)} results on screen. Which one do you mean?"
+    return None
+
+
 def cards_at(positions: list[int], newest: list[str]) -> list[str]:
-    """The references at these places of the newest list (1 = first). A number not in the
-    list is dropped, like any unknown entity index."""
+    """The references at these places of the newest list (1 = first); place_question has
+    already asked about any place not in it."""
     return [newest[position - 1] for position in positions if 1 <= position <= len(newest)]
 
 

@@ -28,6 +28,9 @@ class ParameterConfig(BaseModel):
     name: str
     type: Literal["string", "number", "boolean", "list", "object"]
     description: str
+    # How the reply asks for this parameter when a request is missing it, instead of asking
+    # for it by its description (e.g. an item's id: ask which item, never for the id itself)
+    missing_question: str | None = None
 
 
 class ToolConfig(BaseModel):
