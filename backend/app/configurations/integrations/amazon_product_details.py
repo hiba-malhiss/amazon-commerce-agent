@@ -17,7 +17,6 @@ AMAZON_PRODUCT_DETAILS = APIIntegrationConfig(
     },
     query_params={
         "asin": "product_id",
-        "currency": "currency",
     },
     entity_mapping=EntityMappingConfig(
         entity_code="product",

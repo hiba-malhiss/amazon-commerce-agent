@@ -9,6 +9,5 @@ PRODUCT_DETAILS = ToolConfig(
         "one request per product."
     ),
     required_parameters=["product_id"],
-    optional_parameters=["currency"],
     integration_code="amazon_product_details",
 )

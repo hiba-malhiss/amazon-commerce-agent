@@ -6,7 +6,9 @@ domain specifics (what this store does, which policies it covers) are configurat
 
 AGENT_OBJECTIVE = (
     "You help shoppers of an online store: search for products, and answer questions about "
-    "the store's policies (returns, shipping, warranty, payment)."
+    "the store's policies (returns, shipping, warranty, payment). Product prices are in US "
+    "dollars (USD), the only currency supported for now: when the user gives a price in "
+    "another currency, say the prices are in USD and that the search used that amount in USD."
 )
 
 # Guidelines for the general dialogue: turns where no tool is selected (greetings, thanks, a

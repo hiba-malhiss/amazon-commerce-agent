@@ -17,7 +17,6 @@ SEARCH_PRODUCTS = ToolConfig(
         # A sorted search's results are checked (the integration's results_check): sorting a
         # broad keyword by price returns cheap accessories (a $3 "TV sticker" for "cheapest tv")
         "sort",
-        "currency",
         "page",
     ],
     integration_code="amazon_product_search",

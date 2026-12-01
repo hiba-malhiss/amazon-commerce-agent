@@ -16,7 +16,6 @@ AMAZON_PRODUCT_SEARCH = APIIntegrationConfig(
     },
     query_params={
         "q": "product_name",
-        "currency": "currency",
         "price_min": "min_price",
         "price_max": "max_price",
         "sort_by": "sort",

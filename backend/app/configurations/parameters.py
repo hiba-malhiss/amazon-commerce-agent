@@ -21,13 +21,13 @@ PARAMETERS = [
         code="min_price",
         name="Minimum Price",
         type="number",
-        description="Minimum product price",
+        description="Minimum product price, in US dollars (the only currency supported for now)",
     ),
     ParameterConfig(
         code="max_price",
         name="Maximum Price",
         type="number",
-        description="Maximum product price",
+        description="Maximum product price, in US dollars (the only currency supported for now)",
     ),
     ParameterConfig(
         code="product_id",
@@ -60,7 +60,7 @@ PARAMETERS = [
         code="currency",
         name="Currency",
         type="string",
-        description="Currency used for product prices",
+        description="Currency of a product's price: always USD (the only one supported for now)",
     ),
     ParameterConfig(
         code="page",
