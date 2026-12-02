@@ -49,10 +49,12 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
     }
 
     resolved_requests: list[ResolvedRequest] = []
-    requests = state.get("requests", [])
+    # Counted after splitting: "the first six" is one request from the model but six calls
+    requests = one_request_per_position(state.get("requests", []))
 
     # Check request limit
-    if len(requests) > settings.max_requests_per_turn:
+    limit = settings.max_requests_per_turn
+    if len(requests) > limit:
         writer(
             {
                 "node": "request_resolver",
@@ -60,20 +62,17 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
                 "data": {"error": "Too many requests", "requests": len(requests)},
             }
         )
+        question = f"I can look at up to {limit} items at a time. Which ones should I start with?"
         return {
             "resolved_requests": [
-                {
-                    "id": uuid4().hex,
-                    "status": "needs_clarification",
-                    "error": "Too many requests. Ask the user to prioritize.",
-                }
+                {"id": uuid4().hex, "status": "needs_clarification", "error": question}
             ]
         }
 
     lists = state.get("visible_entities", [])
     newest = [card["reference"] for card in lists[-1]["items"]] if lists else []
 
-    for request in one_request_per_position(requests):
+    for request in requests:
         request_id = uuid4().hex
 
         # A place ("the second one") is a number in the newest list: code finds the card, so

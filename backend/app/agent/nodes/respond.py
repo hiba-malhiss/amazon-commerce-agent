@@ -174,8 +174,9 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
             return {"messages": [AIMessage(content=reply)]}
 
         response = await respond_llm_client.llm.ainvoke(messages)
-    except Exception:
-        return fallback_response("Unable to generate a response")
+    except Exception as error:
+        reason = f"Unable to generate a response: {type(error).__name__}: {error}"
+        return fallback_response(reason[:300])
 
     if not isinstance(response.content, str):
         return fallback_response("Invalid response format")
