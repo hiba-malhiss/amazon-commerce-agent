@@ -115,7 +115,7 @@ export function useChat({ threadId, onThreadCreated, onReplied }: Options) {
       if (next === "closed" && sendingRef.current) {
         window.clearTimeout(timeoutRef.current);
         setSending(false);
-        setError("Connection lost before the reply arrived. Please try again.");
+        setError("The connection dropped before the reply arrived. Please try again.");
         setMessages((prev) => prev.map((m) => (m.pending ? { ...m, pending: false, failed: true } : m)));
       }
     };
@@ -184,7 +184,7 @@ export function useChat({ threadId, onThreadCreated, onReplied }: Options) {
           setMessages((prev) => prev.map((m) => (m.pending ? { ...m, pending: false, failed: true } : m)));
         }, REPLY_TIMEOUT_MS);
       } else {
-        setError("Not connected to the server.");
+        setError("You're not connected right now. Please wait a moment and try again.");
         setMessages((prev) => prev.map((m) => (m.pending ? { ...m, pending: false, failed: true } : m)));
       }
     },

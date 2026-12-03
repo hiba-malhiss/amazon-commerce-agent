@@ -16,8 +16,8 @@ export function ServerAlert({ status, error, onCloseError }: Props) {
           className="chat-alert"
           type="warning"
           showIcon
-          message="Can't reach the backend"
-          description="Start it on http://127.0.0.1:8000 (uvicorn app.main:app). The chat reconnects by itself."
+          message="Connection lost. Reconnecting…"
+          description="If this keeps happening, check your internet connection. Some networks block live chat connections."
         />
       </div>
     );

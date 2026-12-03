@@ -30,7 +30,7 @@ export class ChatSocket {
       try {
         this.handlers.onEvent(JSON.parse(msg.data) as ChatEvent);
       } catch {
-        this.handlers.onEvent({ type: "error", message: "Unreadable message from server" });
+        this.handlers.onEvent({ type: "error", message: "Something went wrong. Please try again." });
       }
     };
     ws.onclose = () => {
