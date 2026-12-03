@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
@@ -5,7 +7,12 @@ from app.conversations.schemas.websocket import WebSocketChatRequest
 from app.conversations.service import ConversationService
 from app.database.session import AsyncSessionLocal
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
+
+# What the user sees when something unexpected fails (the details go to the log only)
+UNEXPECTED_ERROR = "Something went wrong while answering. Please try again."
 
 
 @router.websocket("/ws/chat")
@@ -71,6 +78,13 @@ async def chat_websocket(websocket: WebSocket) -> None:
                             "message": str(exc),
                         }
                     )
+                except WebSocketDisconnect:
+                    raise
+                except Exception:
+                    # Anything else (a database error, no final state, ...) still answers the
+                    # user with an error frame, instead of closing the socket silently
+                    logger.exception("Failed to process a chat message")
+                    await websocket.send_json({"type": "error", "message": UNEXPECTED_ERROR})
 
     except WebSocketDisconnect:
         pass
