@@ -52,3 +52,30 @@
   padding: 4px 8px;
   text-align: left;
 }
+
+/* A reply that just arrived appears word by word (delays set by revealWords) */
+.reveal-word {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere; /* a long link still wraps inside the bubble */
+  animation: word-reveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes word-reveal {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-word {
+    animation: none;
+  }
+}

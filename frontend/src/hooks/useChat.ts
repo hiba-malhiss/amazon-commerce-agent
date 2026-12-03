@@ -11,6 +11,7 @@ export interface ChatMessage {
   interactionId?: string; // the interaction this message belongs to (for "view events")
   pending?: boolean;
   failed?: boolean;
+  animate?: boolean; // arrived while the chat is open: animate it in (loaded history doesn't)
 }
 
 function fromResponse(m: MessageResponse): ChatMessage {
@@ -93,13 +94,14 @@ export function useChat({ threadId, onThreadCreated, onReplied }: Options) {
       next.push(fromResponse(data.user_message));
       next.push(
         data.assistant_message
-          ? fromResponse(data.assistant_message)
+          ? { ...fromResponse(data.assistant_message), animate: true }
           : {
               id: `note-${data.interaction_id}`,
               role: "note",
               text: "The agent handled your message but didn't send a reply.",
               entities: [],
               interactionId: data.interaction_id,
+              animate: true,
             },
       );
       return next;
@@ -170,7 +172,7 @@ export function useChat({ threadId, onThreadCreated, onReplied }: Options) {
       setLivePrompts([]);
       setMessages((prev) => [
         ...prev,
-        { id: `pending-${Date.now()}`, role: "user", text: message, entities: [], pending: true },
+        { id: `pending-${Date.now()}`, role: "user", text: message, entities: [], pending: true, animate: true },
       ]);
       const ok = socketRef.current?.send({ type: "message", thread_id: threadId, message });
       if (ok) {

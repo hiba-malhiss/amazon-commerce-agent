@@ -50,7 +50,7 @@ export function MessageBubble({ message }: { message: ChatMessage }) {
 
   if (message.role === "note") {
     return (
-      <div className="note">
+      <div className={`note${message.animate ? " msg--enter" : ""}`}>
         <InfoCircleOutlined /> {message.text} {eventsButton}
       </div>
     );
@@ -58,11 +58,11 @@ export function MessageBubble({ message }: { message: ChatMessage }) {
 
   const isUser = message.role === "user";
   return (
-    <div className={`msg msg--${message.role}`}>
+    <div className={`msg msg--${message.role}${message.animate ? " msg--enter" : ""}`}>
       <Avatar className="msg__avatar" icon={isUser ? <UserOutlined /> : <RobotOutlined />} />
       <div className="msg__body">
         <div className={`bubble${message.failed ? " bubble--failed" : ""}`}>
-          <MessageText text={message.text} markdown={!isUser} />
+          <MessageText text={message.text} markdown={!isUser} reveal={message.animate} />
           {message.pending && (
             <span className="bubble__meta">
               <LoadingOutlined /> Sending…
