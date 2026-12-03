@@ -39,9 +39,10 @@ export function ChatPage() {
   const chat = useChat({
     threadId: activeId,
     onThreadCreated: (id) => navigate(`/chat/${id}`, { replace: true }),
-    // The first reply titles the thread; a thread with no title yet needs one reload
-    onReplied: (id) => {
-      if (!threads.find((t) => t.thread_id === id)?.title) void refresh();
+    // Reload the list after each reply: the thread moves to the top (most recently active
+    // first), and its first reply gives it a title
+    onReplied: () => {
+      void refresh();
     },
   });
 
