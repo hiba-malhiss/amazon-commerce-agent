@@ -57,12 +57,11 @@ export function ChatPage() {
     if (!interactionId && lastInteractionId && !chat.sending) setInteraction(lastInteractionId);
   }, [interactionId, lastInteractionId, chat.sending, setInteraction]);
 
-  // A past interaction uses its saved trace; the current one uses the live trace
+  // A past interaction uses its saved trace; the current one uses the live trace. The previous
+  // trace is dropped right away, so another thread's events never show while this one loads
   useEffect(() => {
-    if (!interactionId || interactionId === liveInteractionId) {
-      setViewedTrace(null);
-      return;
-    }
+    setViewedTrace(null);
+    if (!interactionId || interactionId === liveInteractionId) return;
     let cancelled = false;
     getInteractionTrace(interactionId)
       .then((trace) => !cancelled && setViewedTrace(trace))

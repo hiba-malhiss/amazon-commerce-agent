@@ -132,12 +132,19 @@ export function useChat({ threadId, onThreadCreated, onReplied }: Options) {
     setSending(false);
     if (!threadId) {
       setMessages([]);
+      liveTraceRef.current = [];
+      setLiveTrace([]);
+      setLivePrompts([]);
       return;
     }
     if (skipNextLoad.current === threadId) {
-      skipNextLoad.current = null;
+      skipNextLoad.current = null; // a thread our own message just created: its live trace is its own
       return;
     }
+    // Another thread: the last turn's live events and prompts belong to the one we left
+    liveTraceRef.current = [];
+    setLiveTrace([]);
+    setLivePrompts([]);
     let cancelled = false;
     setMessages([]);
     setLoadingHistory(true);
