@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Conversational shopping assistant: FastAPI + LangGraph backend (`backend/`, Python ≥3.13, uv), React 19 + Vite + Ant Design frontend (`frontend/`). `README.md` has the full architecture write-up and design decisions; read it before larger changes.
+Conversational shopping assistant: FastAPI + LangGraph backend (`backend/`, Python ≥3.13, uv), React 19 + Vite + Ant Design frontend (`frontend/`). `README.md` has the architecture overview and `docs/design-decisions.md` the design decisions; read them before larger changes.
 
 ## Commands
 
@@ -47,7 +47,7 @@ Tools, parameters, integrations (REST via SearchAPI.io, or RAG), entities and kn
 
 ### Design rules visible across the code
 - **The LLM reads, code supplies facts.** Understanding can only reference *visible* cards (the schema constrains it). Code then checks the pick and takes the product id from stored entities, never from LLM output: the resolver ignores any value the model sets for an entity's `identifier_parameter`, and a place not on screen becomes a clarification. A missing id is asked as "which product" via the parameter's `missing_question`.
-- If a prompt-only fix proves flaky, the project moves the fix into config or code rather than adding more prompt rules (see README "Design decisions": a price sort returned accessories, so sorted searches are now checked and retried without the sort, by config).
+- If a prompt-only fix proves flaky, the project moves the fix into config or code rather than adding more prompt rules (see `docs/design-decisions.md`: a price sort returned accessories, so sorted searches are now checked and retried without the sort, by config).
 - The reply never states product or store facts without a tool outcome, and never guesses *why* results look the way they do.
 
 ### Other backend modules

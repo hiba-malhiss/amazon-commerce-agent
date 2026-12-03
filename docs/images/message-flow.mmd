@@ -1,0 +1,24 @@
+%%{init: {"theme": "base", "fontFamily": "Arial, Helvetica, sans-serif", "themeVariables": {"fontSize": "15px", "primaryColor": "#eef2ff", "primaryBorderColor": "#6366f1", "lineColor": "#64748b", "actorBkg": "#eef2ff", "actorBorder": "#6366f1", "noteBkgColor": "#fff7ed", "noteBorderColor": "#f97316"}}}%%
+sequenceDiagram
+    autonumber
+    actor User
+    participant UI as React UI
+    participant WS as FastAPI /ws/chat
+    participant U as understand
+    participant R as request_resolver
+    participant T as tool_workflow (per request)
+    participant X as SearchAPI.io / pgvector
+    participant C as collect + respond
+    User->>UI: "Tell me more about the second one"
+    UI->>WS: message + thread id
+    WS->>U: message, history, visible cards
+    U-->>R: requests (tool + parameters + card place)
+    Note over R: code resolves "the second one" to card 2,<br/>fills its id from stored entities
+    R->>T: one Send per ready request (in parallel)
+    T->>X: API call / document search
+    X-->>T: results (mapped to entities, capped)
+    Note over T: a sorted search is checked,<br/>and retried once without the sort
+    T-->>C: outcomes
+    C-->>WS: numbered cards + one grounded reply
+    WS-->>UI: trace events while it runs, then the reply
+    UI-->>User: reply, cards, and the Events panel

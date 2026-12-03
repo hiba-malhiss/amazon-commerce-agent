@@ -18,23 +18,9 @@ panel on the right shows every step the agent takes for each message.
 
 The agent is a graph. One user message flows through it like this:
 
-```mermaid
-flowchart TD
-    U[understand] --> R[request_resolver]
-    R -->|one Send per request| TW[tool_workflow]
-    R -->|no request| GD[general_dialogue]
-    subgraph TW[tool_workflow · per request]
-        PC[params_check] -->|integration| API[api_call]
-        API -->|sorted search| CR[check_results]
-        CR -->|too few matches: once, without the sort| API
-        PC -->|integration| RAG[rag_search]
-        RAG --> RR[rerank]
-        PC -->|missing_info| MI[missing_info]
-    end
-    TW --> C[collect]
-    GD --> RESP
-    C --> RESP[respond]
-```
+![The agent graph: one message from understanding to the reply](docs/images/agent-graph.png)
+
+<sub>Source: [`docs/images/agent-graph.mmd`](docs/images/agent-graph.mmd) (Mermaid), rendered with mermaid-cli.</sub>
 
 - **understand** — turns the message into structured *requests* (tool + parameters), using
   conversation history, recent requests, and the currently visible result cards. Returns no
@@ -48,7 +34,7 @@ flowchart TD
   `params_check` validates required parameters, then routes to:
   - **api_call** — REST integrations (Amazon product search / details / reviews via
     SearchAPI.io); a sorted search then goes through **check_results**, which can route back
-    to `api_call` once without the sort (see *Design decisions*),
+    to `api_call` once without the sort (see [design decisions](docs/design-decisions.md)),
   - **rag_search** — retrieval over a knowledge base (store policies), then **rerank**,
   - **missing_info** — asks the user for the missing parameters.
 - **general_dialogue** — a turn with no request (greeting, thanks, a question about the cards
@@ -61,23 +47,15 @@ flowchart TD
 Every node streams **trace events** (and the prompts it sent) over a WebSocket for the UI's
 Events/Reasoning panel, and the whole trace is persisted per interaction for debugging.
 
-### Key designs
+### Design in brief
 
-- **Entity references.** Results are shown as stable numbered cards. Understanding may only
-  reference *visible* cards (the schema constrains it to the shown references); code then
-  verifies the pick and fills the tool's id from it. The model does the fuzzy reading; code
-  guards the facts.
-- **Configuration‑driven tools.** Tools, parameters, integrations, entities and knowledge
-  bases are declared in `app/configurations/`. A `validate_config()` runs at startup so a bad
-  combination fails fast instead of mid‑conversation. Prompts stay domain‑general; the
-  domain text (the agent's objective) lives in config and is injected.
-- **RAG knowledge base.** Uploaded documents are chunked structure‑aware (Markdown headings,
-  and PDF headings recovered from font size), embedded, and stored in pgvector. Indexing runs
-  in a **Celery** worker; the document's status (`indexing → chunking → embedding → ready`,
-  or `failed`/`retrying`) streams to the UI live over a WebSocket.
-- **Deterministic where the LLM isn't reliable.** When a prompt‑only approach proved flaky
-  (e.g. ranking a broad keyword by price surfaced cheap accessories), the fix was moved to
-  config/code rather than more prompting — see *Design decisions* below.
+- **The LLM reads, code decides.** The model interprets the message; code resolves which card
+  the user means, fills ids from stored results, and validates every pick.
+- **Configuration-driven tools**, validated at startup, with domain-general prompts.
+- **Grounded answers**: policy replies cite the source text or say it isn't covered, and a
+  sorted search that returns accessories is checked and retried.
+
+Diagrams and the full reasoning: [`docs/design-decisions.md`](docs/design-decisions.md).
 
 ---
 
@@ -167,46 +145,6 @@ are all tunable — see `.env.example`.
 
 ---
 
-## Design decisions
-
-- **Trust the LLM for reading, code for facts.** Entity references are the clearest example:
-  the model picks from the visible cards, code validates and fills the id. The same instinct
-  shows up in the respond guard (never state product facts without an outcome).
-- **Keep prompts domain‑general.** The agent's objective text is config (`configurations/agent.py`)
-  and injected into the prompts, so the prompts don't hard‑code "Amazon" or specific policies.
-- **Sorted search is checked, not trusted.** Sorting a broad keyword by price on the provider
-  side returns cheap accessories (a $3 "TV sticker" for "cheapest tv"), and prompt‑only fixes
-  proved unreliable. So a search that used a parameter listed in its integration's
-  `results_check.drop_on_retry` (the sort) goes through **check_results**: one small LLM call
-  says which titles are the item asked for. With too few matches, the search runs again
-  without those parameters (the user's price limits stay), and the reply is told the order
-  was dropped, so it says "the cheapest of these results", never of everything. A local
-  cross‑encoder was tried first: it scored "tv" against TV stickers as high as against TVs.
-- **Background indexing with a real queue.** Uploads hand off to Celery (survives restarts,
-  retries transient failures with backoff) instead of in‑process background tasks; progress
-  streams to the UI over Redis pub/sub + WebSocket.
-- **Grounding over explanation.** The agent never explains or guesses *why* results look a
-  certain way, and never claims a product is unavailable from a single search page — it says
-  what the results are and offers to search again.
-
-- **Limits sized from the limits that bound them.** The reply's token budget is computed from
-  the request limit × the largest result (a product's reviews, capped by `cap()`) + history,
-  so a valid turn never hits it; over the request limit, the first items run and the reply
-  names the rest.
-
-### Why a custom chunker
-
-We chose a custom chunker because we wanted more control over structure-aware chunking,
-specifically:
-
-1. **section_path** — keeps the heading hierarchy, e.g. `Returns > Electronics > Warranty`.
-2. **Merge small sections** — merges small related sections instead of storing tiny chunks.
-3. **PDF page ranges** — keeps `page_start` and `page_end` for each chunk, so every answer's
-   source is traceable.
-4. **Custom splitting rules** — controls token limits and how a document is split.
-
----
-
 ## Testing and evaluation
 
 - **Unit and regression tests** (`backend/tests/test_*.py`, ~120, offline): each file's
@@ -241,7 +179,7 @@ repo or the app's configuration. Steps, settings and day‑to‑day operations:
 ## Known limitations
 
 - **Product‑search relevance** is the provider's keyword match; unsorted broad terms can still
-  return accessories (only sorted searches are checked, see *Design decisions*). When a sorted
+  return accessories (only sorted searches are checked, see [design decisions](docs/design-decisions.md)). When a sorted
   search is retried, its results keep the provider's relevance order, not price order.
 - **Meta‑questions** like "why am I not seeing TVs?" route inconsistently (no tool answers
   them) — handled by the grounding guard so they never hallucinate, but not by true intent

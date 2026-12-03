@@ -1,0 +1,36 @@
+%%{init: {"theme": "base", "fontFamily": "Arial, Helvetica, sans-serif", "flowchart": {"curve": "basis", "padding": 12, "nodeSpacing": 40, "rankSpacing": 50}, "themeVariables": {"fontSize": "15px", "primaryColor": "#ffffff", "primaryBorderColor": "#94a3b8", "lineColor": "#64748b", "clusterBkg": "#f8fafc", "clusterBorder": "#cbd5e1"}}}%%
+flowchart TD
+    MSG(["User message"]):::io --> U["<b>understand</b><br/><small>message → requests</small>"]:::llm
+    U --> R["<b>request_resolver</b><br/><small>code resolves cards, ids, limits</small>"]:::code
+    R -->|"no request"| GD["<b>general_dialogue</b><br/><small>greetings, questions on screen</small>"]:::code
+    R -->|"one per request, in parallel"| PC
+
+    subgraph TW["tool_workflow · per request"]
+        direction TB
+        PC["<b>params_check</b>"]:::code -->|"API tool"| API["<b>api_call</b><br/><small>search · details · reviews</small>"]:::tool
+        PC -->|"knowledge base"| RAG["<b>rag_search</b><br/><small>pgvector</small>"]:::tool
+        PC -->|"missing value"| MI["<b>missing_info</b><br/><small>ask the user</small>"]:::code
+        API -->|"sorted search"| CR["<b>check_results</b><br/><small>are these the item?</small>"]:::llm
+        CR -.->|"too few: retry once<br/>without the sort"| API
+        RAG --> RR["<b>rerank</b><br/><small>cross-encoder</small>"]:::tool
+    end
+
+    API --> C
+    CR --> C
+    RR --> C
+    MI --> C
+    C["<b>collect</b><br/><small>numbered cards, entities</small>"]:::code --> RESP
+    GD --> RESP
+    RESP["<b>respond</b><br/><small>one grounded reply</small>"]:::llm --> OUT(["Reply + cards + trace"]):::io
+
+    subgraph LEGEND[" "]
+        direction LR
+        L1["LLM step"]:::llm ~~~ L2["code"]:::code ~~~ L3["tool / retrieval"]:::tool
+    end
+    OUT ~~~ LEGEND
+    style LEGEND fill:#ffffff,stroke:#e2e8f0
+
+    classDef llm fill:#eef2ff,stroke:#6366f1,color:#1e1b4b
+    classDef code fill:#f0fdf4,stroke:#22c55e,color:#14532d
+    classDef tool fill:#fff7ed,stroke:#f97316,color:#7c2d12
+    classDef io fill:#f1f5f9,stroke:#475569,color:#0f172a

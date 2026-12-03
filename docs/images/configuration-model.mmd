@@ -1,0 +1,72 @@
+%%{init: {"theme": "base", "fontFamily": "Arial, Helvetica, sans-serif", "themeVariables": {"fontSize": "15px", "primaryColor": "#eef2ff", "primaryBorderColor": "#6366f1", "lineColor": "#64748b", "actorBkg": "#eef2ff", "actorBorder": "#6366f1", "noteBkgColor": "#fff7ed", "noteBorderColor": "#f97316"}}}%%
+classDiagram
+    direction LR
+    class ToolConfig {
+        code
+        description
+        required_parameters
+        optional_parameters
+        integration_code
+    }
+    class IntegrationConfig {
+        code
+        name
+        description
+    }
+    class APIIntegrationConfig {
+        url, method, headers
+        query_params / payload
+        entity_mapping
+        results_check
+        authentication
+    }
+    class RAGIntegrationConfig {
+        knowledge_base_code
+        query_parameter
+        top_k, relevance_threshold
+        rerank_model, rerank_top_k
+    }
+    class ResultsCheckConfig {
+        drop_on_retry
+        match_parameter
+        min_matches
+    }
+    class AuthenticationConfig {
+        type
+        key_name, key_location
+        api_key_env
+    }
+    class EntityMappingConfig {
+        entity_code
+        collection_path
+        field_mapping
+        show_as_cards
+    }
+    class EntityConfig {
+        code
+        parameters
+        identifier_parameter
+        label_parameter
+        brief_parameters
+    }
+    class ParameterConfig {
+        code
+        type
+        description
+        missing_question
+    }
+    class KnowledgeBaseConfig {
+        code
+        embedding_model
+        max_chunk_tokens
+    }
+    ToolConfig --> IntegrationConfig : integration_code
+    IntegrationConfig <|-- APIIntegrationConfig
+    IntegrationConfig <|-- RAGIntegrationConfig
+    APIIntegrationConfig *-- AuthenticationConfig
+    APIIntegrationConfig *-- EntityMappingConfig
+    APIIntegrationConfig *-- ResultsCheckConfig
+    EntityMappingConfig --> EntityConfig : entity_code
+    RAGIntegrationConfig --> KnowledgeBaseConfig : knowledge_base_code
+    ToolConfig ..> ParameterConfig : parameter codes
+    EntityConfig ..> ParameterConfig : parameter codes
