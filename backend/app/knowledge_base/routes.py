@@ -56,7 +56,8 @@ async def list_knowledge_bases(
 ) -> list[KnowledgeBaseSummary]:
     service = KnowledgeBaseService(session)
     return [
-        KnowledgeBaseSummary(code=kb.code, name=kb.name) for kb in service.list_knowledge_bases()
+        KnowledgeBaseSummary(code=kb.code, name=kb.name, writable=settings.knowledge_base_writes)
+        for kb in service.list_knowledge_bases()
     ]
 
 

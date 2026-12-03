@@ -14,6 +14,9 @@ const STATUS_TAG: Record<DocumentStatus, { color: string; label: string }> = {
   failed: { color: "error", label: "Failed" },
 };
 
+// Why Upload and Delete are disabled when the server turned them off
+const READ_ONLY = "Disabled in this demo: the documents are read-only";
+
 // An indexing document's tag shows what the worker is doing, live
 const STEP_LABEL: Record<IndexingStep, string> = {
   chunking: "Chunking",
@@ -27,6 +30,7 @@ export function KnowledgePanel() {
   const { knowledgeBases, kbCode, setKbCode, documents, steps, loading, error, upload, remove } =
     useKnowledgeDocuments();
   const [reviewedDocument, setReviewedDocument] = useState<KnowledgeDocument | null>(null);
+  const writable = knowledgeBases.find((kb) => kb.code === kbCode)?.writable ?? true;
 
   const handleUpload = async (file: File) => {
     const tooLarge = file.size > MAX_UPLOAD_MB * 1024 * 1024;
@@ -99,15 +103,21 @@ export function KnowledgePanel() {
               onClick={() => setReviewedDocument(document)}
             />
           </Tooltip>
-          <Popconfirm
-            title={`Delete ${document.filename}?`}
-            description="The agent will stop using it."
-            okText="Delete"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => handleDelete(document)}
-          >
-            <Button type="text" danger icon={<DeleteOutlined />} aria-label={`Delete ${document.filename}`} />
-          </Popconfirm>
+          {writable ? (
+            <Popconfirm
+              title={`Delete ${document.filename}?`}
+              description="The agent will stop using it."
+              okText="Delete"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => handleDelete(document)}
+            >
+              <Button type="text" danger icon={<DeleteOutlined />} aria-label={`Delete ${document.filename}`} />
+            </Popconfirm>
+          ) : (
+            <Tooltip title={READ_ONLY}>
+              <Button type="text" danger disabled icon={<DeleteOutlined />} aria-label={READ_ONLY} />
+            </Tooltip>
+          )}
         </span>
       ),
     },
@@ -137,20 +147,28 @@ export function KnowledgePanel() {
               className="knowledge__select"
             />
           )}
-          <Upload
-            accept={KNOWLEDGE_FILE_TYPES.join(",")}
-            multiple
-            showUploadList={false}
-            disabled={!kbCode}
-            beforeUpload={(file) => {
-              void handleUpload(file);
-              return false; // handled above, not by the Upload component
-            }}
-          >
-            <Button type="primary" icon={<UploadOutlined />} disabled={!kbCode}>
-              Upload files
-            </Button>
-          </Upload>
+          {writable ? (
+            <Upload
+              accept={KNOWLEDGE_FILE_TYPES.join(",")}
+              multiple
+              showUploadList={false}
+              disabled={!kbCode}
+              beforeUpload={(file) => {
+                void handleUpload(file);
+                return false; // handled above, not by the Upload component
+              }}
+            >
+              <Button type="primary" icon={<UploadOutlined />} disabled={!kbCode}>
+                Upload files
+              </Button>
+            </Upload>
+          ) : (
+            <Tooltip title={READ_ONLY}>
+              <Button type="primary" icon={<UploadOutlined />} disabled>
+                Upload files
+              </Button>
+            </Tooltip>
+          )}
         </div>
       </div>
 

@@ -29,6 +29,7 @@ export interface MessageResponse {
 export interface KnowledgeBaseSummary {
   code: string;
   name: string;
+  writable: boolean; // false: uploading and deleting are turned off (a public demo)
 }
 
 export type DocumentStatus = "indexing" | "ready" | "failed";

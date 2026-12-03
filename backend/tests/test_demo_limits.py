@@ -71,3 +71,15 @@ def test_document_writes_can_be_turned_off(monkeypatch):
 def test_document_writes_are_on_by_default(monkeypatch):
     monkeypatch.setattr(settings, "knowledge_base_writes", True)
     writes_allowed()
+
+
+def test_the_knowledge_bases_say_whether_they_can_be_changed(monkeypatch):
+    """The UI disables Upload and Delete (with a tooltip) from this flag."""
+    from app.knowledge_base.routes import list_knowledge_bases
+
+    monkeypatch.setattr(settings, "knowledge_base_writes", False)
+    bases = asyncio.run(list_knowledge_bases(session=None))
+    assert bases and not any(kb.writable for kb in bases)
+
+    monkeypatch.setattr(settings, "knowledge_base_writes", True)
+    assert all(kb.writable for kb in asyncio.run(list_knowledge_bases(session=None)))
