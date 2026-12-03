@@ -15,6 +15,29 @@ router = APIRouter()
 UNEXPECTED_ERROR = "Something went wrong while answering. Please try again."
 
 
+class Sender:
+    """Sends to the client until it has gone. Then it stops quietly, so a turn the client left
+    in the middle still finishes and is saved (its reply shows when the user comes back)."""
+
+    def __init__(self, websocket: WebSocket):
+        self.websocket = websocket
+        self.gone = False
+
+    async def send(self, data: dict) -> None:
+        if self.gone:
+            return
+        try:
+            await self.websocket.send_json(data)
+        except (WebSocketDisconnect, RuntimeError, OSError):
+            self.gone = True  # closed by the client: nothing more to send
+
+    async def trace(self, event: dict) -> None:
+        await self.send({"type": "trace", "data": event})
+
+    async def prompt(self, event: dict) -> None:
+        await self.send({"type": "prompt", "data": event})
+
+
 @router.websocket("/ws/chat")
 async def chat_websocket(websocket: WebSocket) -> None:
     await websocket.accept()
@@ -40,51 +63,30 @@ async def chat_websocket(websocket: WebSocket) -> None:
                 continue
 
             # Process one interaction
+            sender = Sender(websocket)
             async with AsyncSessionLocal() as session:
                 service = ConversationService(session)
 
                 try:
-
-                    async def send_trace(event: dict) -> None:
-                        await websocket.send_json(
-                            {
-                                "type": "trace",
-                                "data": event,
-                            }
-                        )
-
-                    async def send_prompt(event: dict) -> None:
-                        await websocket.send_json({"type": "prompt", "data": event})
-
                     result = await service.process_message(
                         graph=websocket.app.state.agent_graph,
                         message=body.message,
                         thread_id=body.thread_id,
-                        on_trace=send_trace,
-                        on_prompt=send_prompt,
+                        on_trace=sender.trace,
+                        on_prompt=sender.prompt,
                     )
 
-                    await websocket.send_json(
-                        {
-                            "type": "interaction_completed",
-                            "data": result.model_dump(mode="json"),
-                        }
+                    await sender.send(
+                        {"type": "interaction_completed", "data": result.model_dump(mode="json")}
                     )
 
                 except ValueError as exc:
-                    await websocket.send_json(
-                        {
-                            "type": "error",
-                            "message": str(exc),
-                        }
-                    )
-                except WebSocketDisconnect:
-                    raise
+                    await sender.send({"type": "error", "message": str(exc)})
                 except Exception:
                     # Anything else (a database error, no final state, ...) still answers the
                     # user with an error frame, instead of closing the socket silently
                     logger.exception("Failed to process a chat message")
-                    await websocket.send_json({"type": "error", "message": UNEXPECTED_ERROR})
+                    await sender.send({"type": "error", "message": UNEXPECTED_ERROR})
 
     except WebSocketDisconnect:
         pass
