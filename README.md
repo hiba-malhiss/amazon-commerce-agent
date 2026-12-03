@@ -8,6 +8,10 @@ as numbered cards the user can refer back to ("the second one", "the Sony one").
 **Stack:** FastAPI · LangGraph · SQLAlchemy (async) · Postgres + pgvector · Redis + Celery ·
 Haystack / PyMuPDF / tiktoken · OpenAI · SearchAPI.io — React 19 + Vite + Ant Design.
 
+**Live demo:** https://amazon-commerce-agent.kindwave-5b361be8.northeurope.azurecontainerapps.io
+(a demo with limited usage; the first load can take ~30s while it wakes up). The **Events**
+panel on the right shows every step the agent takes for each message.
+
 ---
 
 ## Architecture
@@ -18,13 +22,17 @@ The agent is a graph. One user message flows through it like this:
 flowchart TD
     U[understand] --> R[request_resolver]
     R -->|one Send per request| TW[tool_workflow]
+    R -->|no request| GD[general_dialogue]
     subgraph TW[tool_workflow · per request]
         PC[params_check] -->|integration| API[api_call]
         API -->|sorted search| CR[check_results]
+        CR -->|too few matches: once, without the sort| API
         PC -->|integration| RAG[rag_search]
+        RAG --> RR[rerank]
         PC -->|missing_info| MI[missing_info]
     end
     TW --> C[collect]
+    GD --> RESP
     C --> RESP[respond]
 ```
 
@@ -32,15 +40,21 @@ flowchart TD
   conversation history, recent requests, and the currently visible result cards. Returns no
   request for a pure question/greeting.
 - **request_resolver** — resolves each request: inherits a follow‑up's parameters, fills
-  parameters from referenced cards, and asks for clarification when a reference is ambiguous.
+  parameters from referenced cards, and asks for clarification when a reference is ambiguous
+  or a place isn't on screen. It also skips a request identical to the last successful one
+  ("?", "yes please" with nothing offered), and runs at most `MAX_REQUESTS_PER_TURN`
+  (the rest are named in the reply).
 - **tool_workflow** (a subgraph, run per request, up to `MAX_PARALLEL_TOOLS` at once) —
   `params_check` validates required parameters, then routes to:
-  - **api_call** — REST integrations (Amazon product search / details via SearchAPI.io);
-    a sorted search then goes through **check_results** (see *Design decisions*),
-  - **rag_search** — retrieval over a knowledge base (store policies),
+  - **api_call** — REST integrations (Amazon product search / details / reviews via
+    SearchAPI.io); a sorted search then goes through **check_results**, which can route back
+    to `api_call` once without the sort (see *Design decisions*),
+  - **rag_search** — retrieval over a knowledge base (store policies), then **rerank**,
   - **missing_info** — asks the user for the missing parameters.
-- **collect** — gathers outcomes, builds the numbered cards, and updates the entities the
-  user can reference next turn.
+- **general_dialogue** — a turn with no request (greeting, thanks, a question about the cards
+  on screen, out of scope): its guidelines come from config.
+- **collect** — gathers outcomes, builds the numbered cards (shared fairly when one message
+  runs several searches), and updates the entities the user can reference next turn.
 - **respond** — composes one reply grounded in the outcomes. With no outcomes it uses a
   focused prompt that never fabricates product/store facts.
 
@@ -141,6 +155,12 @@ essentials:
 | `REDIS_URL` | Celery job queue + live document updates |
 | `LLM_MODEL` | default `gpt-4.1-mini` |
 | `LANGSMITH_API_KEY` | required to run the evals in `evals/` |
+| `MAX_MESSAGES_PER_THREAD`, `MAX_MESSAGES_PER_DAY` | demo limits (0 = none, the local default) |
+| `KNOWLEDGE_BASE_WRITES` | `false` makes documents read‑only (no Redis or worker needed) |
+
+`core/settings.py` is the one place configuration is read (it loads `.env` once). Product prices
+are in **USD**, the only currency supported for now: a budget in another currency is searched
+as that amount in USD, and the reply says so.
 
 Context/token budgets and limits (history size, cards per reply, parallel tools, upload size)
 are all tunable — see `.env.example`.
@@ -169,30 +189,52 @@ are all tunable — see `.env.example`.
   certain way, and never claims a product is unavailable from a single search page — it says
   what the results are and offers to search again.
 
+- **Limits sized from the limits that bound them.** The reply's token budget is computed from
+  the request limit × the largest result (a product's reviews, capped by `cap()`) + history,
+  so a valid turn never hits it; over the request limit, the first items run and the reply
+  names the rest.
+
 ### Why a custom chunker
 
 We chose a custom chunker because we wanted more control over structure-aware chunking,
 specifically:
 
-1. **section_path** — نحافظ على تسلسل العناوين، مثل `Returns > Electronics > Warranty`.
-2. **Merge small sections** — ندمج الأقسام الصغيرة المرتبطة ببعض، بدل ما نخزن Chunks صغيرة جدًا.
-3. **PDF page ranges** — نحفظ `page_start` و`page_end` لكل Chunk حتى نعرف مصدر المعلومات.
-4. **Custom splitting rules** — نتحكم بحدود الـTokens وطريقة تقسيم المستند.
+1. **section_path** — keeps the heading hierarchy, e.g. `Returns > Electronics > Warranty`.
+2. **Merge small sections** — merges small related sections instead of storing tiny chunks.
+3. **PDF page ranges** — keeps `page_start` and `page_end` for each chunk, so every answer's
+   source is traceable.
+4. **Custom splitting rules** — controls token limits and how a document is split.
 
 ---
 
-## Evaluation
+## Testing and evaluation
 
-Eval sets live in `backend/evals/` and run against LangSmith (set `LANGSMITH_API_KEY`):
+- **Unit and regression tests** (`backend/tests/test_*.py`, ~120, offline): each file's
+  docstring starts with the ISSUE it guards against, so the suite doubles as a record of the
+  bugs found and how they were fixed.
+  ```bash
+  cd backend && uv run python -m pytest
+  ```
+- **Replays** (`backend/tests/replay_*.py`): scripts that drive the running app over its
+  WebSocket with real conversations and check each turn, including `replay_human.py`, where
+  an LLM plays a shopper with a random persona. They call OpenAI and SearchAPI.io.
+- **Evals** (`backend/evals/`, LangSmith): Understanding (message → requests) and
+  entity‑reference resolution, run several times per case since the model varies.
+  ```bash
+  cd backend
+  uv run python -m evals.understanding.run
+  uv run python -m evals.references.run
+  ```
 
-```bash
-cd backend
-uv run python -m evals.understanding.run
-uv run python -m evals.references.run
-```
+---
 
-They cover Understanding (message → requests) and entity‑reference resolution. A RAG eval
-(recall@k, abstention) is planned.
+## Deployment
+
+The app runs as **one Docker image** (`Dockerfile`: the built frontend served by FastAPI) on
+**Azure Container Apps**, with Azure PostgreSQL (pgvector). Every secret lives in **Azure Key
+Vault** and is read by the app through its managed identity, so no secret is in the image, the
+repo or the app's configuration. Steps, settings and day‑to‑day operations:
+[`docs/deploy-azure.md`](docs/deploy-azure.md).
 
 ---
 
@@ -204,5 +246,14 @@ They cover Understanding (message → requests) and entity‑reference resolutio
 - **Meta‑questions** like "why am I not seeing TVs?" route inconsistently (no tool answers
   them) — handled by the grounding guard so they never hallucinate, but not by true intent
   understanding.
-- **No auth** on the knowledge‑base upload/delete API — keep it local, not public.
-- **Test coverage** is light (evals exist; unit/API tests are the next priority).
+- **No accounts.** The public demo has no login: every visitor sees the same thread list.
+  Documents are read‑only there and messages are capped per conversation and per day, but
+  the knowledge‑base upload/delete API has no auth of its own when writes are on (keep that
+  local).
+- **References in long conversations.** When the model quotes an earlier message instead of
+  the user's latest words ("it" after "the second one"), code doesn't accept its pick and asks
+  which item is meant. It fails safe (never the wrong product), at the cost of an extra turn.
+- **USD only**, and a reply that lists two searches' results restarts its counting for the
+  second group (the cards themselves stay numbered in order).
+- **Cold start**: with zero minimum replicas (to stay free), the first visit after idle takes
+  ~30s.
