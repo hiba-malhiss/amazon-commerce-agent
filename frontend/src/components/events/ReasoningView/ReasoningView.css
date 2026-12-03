@@ -73,6 +73,16 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px 0;
+  max-width: 100%;
+}
+
+/* antd tags never wrap: a long request id + tool name widened the panel. Let them wrap and
+   break long ids, inside the panel's width */
+.reasoning__timeline .ant-tag {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  height: auto;
 }
 
 .reasoning__code {
@@ -125,6 +135,7 @@
 .reasoning__details .ant-descriptions-item-content {
   font-size: 12px;
   overflow-wrap: anywhere; /* break long unbroken tokens (URLs, ids) too */
+  min-width: 0;
 }
 
 .reasoning__params {

@@ -1,7 +1,17 @@
 .side-panel {
   height: 100vh;
   width: 100%;
+  min-width: 0;
+  overflow: hidden; /* nothing inside may widen the panel */
   background: #fafafa;
+}
+
+/* The tabs and their content take the panel's width, never their content's */
+.side-panel .ant-tabs,
+.side-panel .ant-tabs-content,
+.side-panel .ant-tabs-tabpane {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .side-panel .ant-tabs-nav {
@@ -12,7 +22,8 @@
 
 .side-panel__body {
   height: calc(100vh - 56px);
-  overflow: auto;
+  overflow-x: hidden; /* scroll down only: wide content wraps instead */
+  overflow-y: auto;
   padding: 10px;
   box-sizing: border-box;
 }
