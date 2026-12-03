@@ -161,8 +161,11 @@ az containerapp update -n amazon-commerce-agent -g amazon-commerce-agent \
 A new Alembic migration runs on its own when the container starts.
 
 **Change a key**: store a new version in Key Vault (portal: Key Vault → Secrets → the secret →
-New version), then restart the app's revision (portal: Container App → Revisions and replicas →
-Restart, or `az containerapp revision restart`). Nothing is rebuilt.
+New version), then start a **new revision**, which reads the vault again:
+`az containerapp update -n amazon-commerce-agent -g amazon-commerce-agent --revision-suffix <new-name>`
+(portal: Container App → Containers → Edit and deploy → Create). A **restart is not enough**: the
+running revision keeps its cached copy of the secret. Then deactivate the old revision (Revisions
+and replicas), so it stops using resources. Nothing is rebuilt.
 
 **Change a limit**: Container App → Containers → Edit and deploy → Environment variables.
 
