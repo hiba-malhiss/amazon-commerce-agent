@@ -1,8 +1,9 @@
+import { GithubOutlined, PlusOutlined } from "@ant-design/icons";
 import { Button, Typography } from "antd";
 import type { ThreadSummary } from "../../../api/types";
+import { GITHUB_URL } from "../../../config";
 import { ThreadList } from "../ThreadList/ThreadList";
 import "./ThreadSidebar.css";
-import { PlusOutlined } from "@ant-design/icons";
 
 interface Props {
   threads: ThreadSummary[];
@@ -34,6 +35,11 @@ export function ThreadSidebar(props: Props) {
         onLoadMore={onLoadMore}
         onSelect={onSelect}
       />
+      <div className="sidebar__footer">
+        <Button block icon={<GithubOutlined />} href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+          View on GitHub
+        </Button>
+      </div>
     </div>
   );
 }

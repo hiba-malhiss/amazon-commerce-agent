@@ -21,3 +21,10 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+/* Stays at the bottom of the sidebar, under the thread list */
+.sidebar__footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f0;
+}
