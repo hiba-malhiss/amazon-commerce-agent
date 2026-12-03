@@ -76,12 +76,15 @@ def numbered_cards(
     """This turn's results as the user sees them: one numbered row of cards.
 
     Successful requests in order, each one's results in the API's order, each entity once,
-    up to max_cards_per_reply. When every card is already on screen (e.g. one product's
-    details, a comparison), each keeps the number it has there, so "the fifth one" keeps
-    meaning the same product. collect saves them, respond answers by them, and the
-    service stores them for the UI.
+    up to max_cards_per_reply shared between the requests: two searches in one message
+    ("a chair and a laptop stand") show some of each, not only the first one's. When every
+    card is already on screen (e.g. one product's details, a comparison), each keeps the
+    number it has there, so "the fifth one" keeps meaning the same product. collect saves
+    them, respond answers by them, and the service stores them for the UI.
     """
-    cards: dict[str, NumberedCard] = {}  # by reference, so each entity gets one card
+    # Each request's results that can be cards, each entity once (the first request has it)
+    seen: set[str] = set()
+    groups: list[tuple[str, list[MappedEntity]]] = []
     for outcome in outcomes:
         # Only entity results become cards; chunks never do
         result = outcome["result"]
@@ -89,13 +92,19 @@ def numbered_cards(
             continue
         if not result.get("show_as_cards", True):  # e.g. reviews: for the reply only
             continue
-        for entity in result["entities"]:
-            if len(cards) == settings.max_cards_per_reply:
-                break
-            cards.setdefault(
-                entity["reference"],
-                {"number": len(cards) + 1, "request_id": outcome["id"], "entity": entity},
-            )
+        new = [e for e in result["entities"] if e["reference"] not in seen]
+        seen.update(e["reference"] for e in new)
+        groups.append((outcome["id"], new))
+
+    shares = fair_shares([len(entities) for _, entities in groups], settings.max_cards_per_reply)
+    cards: dict[str, NumberedCard] = {}
+    for (request_id, entities), share in zip(groups, shares, strict=True):
+        for entity in entities[:share]:
+            cards[entity["reference"]] = {
+                "number": len(cards) + 1,
+                "request_id": request_id,
+                "entity": entity,
+            }
 
     # Each visible product's number in the newest list that shows it
     visible_number = {
@@ -106,6 +115,18 @@ def numbered_cards(
     if cards and all(reference in visible_number for reference in cards):
         return [{**card, "number": visible_number[ref]} for ref, card in cards.items()]
     return list(cards.values())
+
+
+def fair_shares(sizes: list[int], total: int) -> list[int]:
+    """How many of each group's items to keep, `total` at most: one each in turn, so the
+    groups share evenly and a small group's unused share goes to the others."""
+    shares = [0] * len(sizes)
+    kept = min(total, sum(sizes))
+    while sum(shares) < kept:
+        for index, size in enumerate(sizes):
+            if shares[index] < size and sum(shares) < kept:
+                shares[index] += 1
+    return shares
 
 
 def visible_briefs(
