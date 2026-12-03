@@ -5,8 +5,9 @@ before that request was split into one per card, so six review lookups ran, and 
 (~2,700 tokens each) overflowed the reply's budget: the user got "Sorry, I couldn't complete
 your request". And "compare all of them" (ten requests) was refused with an internal message
 ("Too many requests. Ask the user to prioritize."), which the reply turned into "the information
-doesn't cover it". Now the limit counts the split requests, the user is asked which items to
-start with, and the reply budget is set from the limits that bound it.
+doesn't cover it". Now the limit counts the split requests, the first ones (up to the limit) run
+and the reply says how many were left out, and the reply budget is set from the limits that
+bound it.
 """
 
 import pytest
@@ -74,8 +75,9 @@ def resolve(requests: list[dict]) -> list[dict]:
 
 
 def test_one_request_for_many_cards_counts_each_card():
-    resolved = resolve([reviews_of(list(range(1, settings.max_requests_per_turn + 2)))])
-    assert [r["status"] for r in resolved] == ["needs_clarification"]
+    limit = settings.max_requests_per_turn
+    resolved = resolve([reviews_of(list(range(1, limit + 2)))])
+    assert [r["status"] for r in resolved] == ["ready"] * limit + ["needs_clarification"]
 
 
 def test_the_limit_itself_is_allowed():
@@ -83,11 +85,16 @@ def test_the_limit_itself_is_allowed():
     assert [r["status"] for r in resolved] == ["ready"] * settings.max_requests_per_turn
 
 
-def test_over_the_limit_the_user_is_asked_which_items():
-    question = resolve([reviews_of([n]) for n in range(1, CARDS + 1)])[0]["error"]
-    assert f"up to {settings.max_requests_per_turn} items" in question
-    assert question.endswith("?")
-    assert "Ask the user" not in question
+def test_over_the_limit_the_first_ones_run_and_the_rest_are_named():
+    limit = settings.max_requests_per_turn
+    resolved = resolve([reviews_of([n]) for n in range(1, CARDS + 1)])
+    ready = [r for r in resolved if r["status"] == "ready"]
+    assert [r["request"]["referenced_entities"] for r in ready] == [
+        [f"product_P{n}"] for n in range(1, limit + 1)
+    ]
+    note = resolved[-1]["error"]
+    assert f"first {limit} of the {CARDS}" in note
+    assert f"other {CARDS - limit}" in note
 
 
 def test_the_reply_budget_fits_the_largest_turn():

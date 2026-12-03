@@ -52,22 +52,16 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
     # Counted after splitting: "the first six" is one request from the model but six calls
     requests = one_request_per_position(state.get("requests", []))
 
-    # Check request limit
+    # Over the limit: the first ones run, and the reply says how many were left out
     limit = settings.max_requests_per_turn
+    left_out: ResolvedRequest | None = None
     if len(requests) > limit:
-        writer(
-            {
-                "node": "request_resolver",
-                "status": "failed",
-                "data": {"error": "Too many requests", "requests": len(requests)},
-            }
+        note = (
+            f"I looked at the first {limit} of the {len(requests)} items asked about. "
+            f"Ask me about the other {len(requests) - limit} next."
         )
-        question = f"I can look at up to {limit} items at a time. Which ones should I start with?"
-        return {
-            "resolved_requests": [
-                {"id": uuid4().hex, "status": "needs_clarification", "error": question}
-            ]
-        }
+        left_out = {"id": uuid4().hex, "status": "needs_clarification", "error": note}
+        requests = requests[:limit]
 
     lists = state.get("visible_entities", [])
     newest = [card["reference"] for card in lists[-1]["items"]] if lists else []
@@ -179,6 +173,9 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
 
         # A later request in this same message may follow up on this one
         previous_by_id[request_id] = ready_request
+
+    if left_out:
+        resolved_requests.append(left_out)
 
     writer(
         {
