@@ -163,6 +163,12 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
             "source_request_id": source_id,
         }
 
+        # The same request again ("?", "yes please" with nothing offered) has nothing new to
+        # fetch: its results are already on screen. Dropped, so a turn left with no request
+        # goes to the general dialogue. A request that failed last time still runs again.
+        if is_repeat(resolved, state.get("recent_requests", [])):
+            continue
+
         ready_request: ReadyRequest = {
             "id": request_id,
             "status": "ready",
@@ -183,6 +189,21 @@ def request_resolver_node(state: AgentState) -> AgentStateUpdate:
     )
 
     return {"resolved_requests": resolved_requests}
+
+
+def is_repeat(request: ResolvedRequestData, recent_requests: list[ReadyRequest]) -> bool:
+    """The same tool, parameters and items as that tool's newest request, which succeeded."""
+    same_tool = [item for item in recent_requests if item["request"]["tool"] == request["tool"]]
+    if not same_tool:
+        return False
+
+    newest = same_tool[-1]
+    return (
+        newest.get("outcome_status") == "success"
+        and newest["request"]["parameters"] == request["parameters"]
+        and set(newest["request"].get("referenced_entities", []))
+        == set(request["referenced_entities"])
+    )
 
 
 def one_request_per_position(requests: list) -> list:

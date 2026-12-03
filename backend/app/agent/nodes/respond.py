@@ -98,7 +98,9 @@ async def respond_node(state: AgentState) -> AgentStateUpdate:
     # With no results this turn, the cards still on screen (the newest list): a question about
     # them ("which one is the cheapest?") is answered from them, without searching again
     lists = visible_briefs(state.get("visible_entities", []), state.get("entities", {}))
-    visible_results = lists[0] if lists and not collected else []
+    # Also on a turn with outcomes but no new cards (a policy answer, a repeated search that
+    # was dropped): "which one is the best?" in the same message is still about them
+    visible_results = lists[0] if lists and not cards else []
 
     # A turn with no request is the general dialogue: its own prompt, with its guidelines
     if collected:

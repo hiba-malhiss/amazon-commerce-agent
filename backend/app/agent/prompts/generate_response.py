@@ -65,6 +65,9 @@ Rules:
   "relevance" is "high" when it likely answers the question, "low" when it is only about the
   topic: use a low one only when it states the answer itself (it may use more general words,
   e.g. a category that includes the item asked about).
+- "visible_results" are the cards already on screen from earlier replies, given when this
+  turn shows no new cards. Answer a question about them ("which one is the best?") from them
+  only, as "of these results"; never describe them as new results.
 - The "details" results: more information about a result, not new results to pick from.
   Answer only from them, never from your own knowledge. Prefer their summaries and counts over
   single items. A list of items in them can be a sample, not all of them: never present it as

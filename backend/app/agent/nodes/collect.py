@@ -41,9 +41,12 @@ def collect_node(state: AgentState) -> AgentStateUpdate:
 
         collected.append(outcome)
 
-    # Add this message's requests to the history
+    # Add this message's requests to the history, each with how it ended
+    status_by_id = {outcome["id"]: outcome["status"] for outcome in collected}
     new_requests: list[ReadyRequest] = [
-        request for request in state["resolved_requests"] if request["status"] == "ready"
+        {**request, "outcome_status": status_by_id.get(request["id"], "fail")}
+        for request in state["resolved_requests"]
+        if request["status"] == "ready"
     ]
     recent_requests = [*state.get("recent_requests", []), *new_requests][
         -settings.max_recent_requests :

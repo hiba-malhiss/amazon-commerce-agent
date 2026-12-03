@@ -94,5 +94,8 @@ def test_the_reply_budget_fits_the_largest_turn():
     # The biggest result: a product's reviews, a sample of MAX_LIST_ITEMS reviews of up to
     # MAX_TEXT_CHARS each (~4 chars a token), plus its summary and fields (~1,200 tokens)
     reviews = MAX_LIST_ITEMS * MAX_TEXT_CHARS // 4 + 1_200
-    largest = 600 + settings.max_requests_per_turn * reviews + settings.max_history_tokens
+    on_screen = settings.max_cards_per_reply * 60  # the cards' briefs, given with no new cards
+    largest = (
+        600 + settings.max_requests_per_turn * reviews + on_screen + settings.max_history_tokens
+    )
     assert settings.max_response_input_tokens >= largest

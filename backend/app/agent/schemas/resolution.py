@@ -35,6 +35,8 @@ class ReadyRequest(TypedDict):
     id: str
     status: Literal["ready"]
     request: ResolvedRequestData
+    # How it ended (set by collect when it's saved): a request that failed may run again
+    outcome_status: NotRequired[str]
 
 
 class ClarificationRequest(TypedDict):

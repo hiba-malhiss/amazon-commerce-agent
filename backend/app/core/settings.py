@@ -31,8 +31,9 @@ class Settings(BaseSettings):
     max_history_tokens: int = Field(default=2500, gt=0)
     # Must fit the largest reply prompt: ~600 prompt + max_requests_per_turn results, the
     # largest being a product's reviews (~2,700 tokens: up to 8 reviews of 600 chars, by `cap`)
-    # + history (max_history_tokens): 600 + 5 x 2,700 + 2,500 = ~16,600 tokens
-    max_response_input_tokens: int = Field(default=17000, gt=0)
+    # + the cards still on screen (max_cards_per_reply briefs, ~60 tokens each) + history
+    # (max_history_tokens): 600 + 5 x 2,700 + 600 + 2,500 = ~17,200 tokens
+    max_response_input_tokens: int = Field(default=18000, gt=0)
     # Must fit the largest Understanding prompt: ~1,000 base + recent requests + the visible
     # results (max_visible_entity_lists x max_cards_per_reply briefs, ~60 tokens each) +
     # history (max_history_tokens): ~6,000 tokens
