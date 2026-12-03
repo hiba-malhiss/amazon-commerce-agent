@@ -1,0 +1,14 @@
+# Never in the image: secrets, local environments, build output and caches
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.DS_Store
+frontend/dist
+backend/storage
+.git
+.idea

@@ -47,10 +47,20 @@ class Settings(BaseSettings):
     max_requests_per_turn: int = Field(default=5, gt=0)
     max_parallel_tools: int = Field(default=3, gt=0)
     max_user_message_length: int = Field(default=4000, gt=0)
+    # Limits for a public demo (0 = none): the user's messages per conversation, and all users'
+    # messages per day (UTC), so a shared link can't use up the OpenAI and SearchAPI credit
+    max_messages_per_thread: int = Field(default=0, ge=0)
+    max_messages_per_day: int = Field(default=0, ge=0)
 
     # Knowledge base uploads: where files are kept, and the largest file accepted
     knowledge_storage_dir: Path = Path("storage/knowledge")
     max_upload_mb: int = Field(default=20, gt=0)
+    # Uploading and deleting documents. Off on a public demo: the indexed documents stay
+    # searchable, and no Redis or Celery worker is needed
+    knowledge_base_writes: bool = True
+
+    # The built frontend (npm run build), served by the API itself when set (e.g. in Docker)
+    frontend_dist: Path | None = None
 
     # Redis from docker-compose: Celery's job queue (background indexing) and the live
     # document updates. A failed indexing is retried this many times, waiting longer each

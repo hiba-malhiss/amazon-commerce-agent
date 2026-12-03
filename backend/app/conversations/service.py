@@ -1,4 +1,5 @@
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -75,6 +76,9 @@ class ConversationService:
         on_trace: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
         on_prompt: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
     ) -> InteractionResponse:
+        # A demo's limits, checked before anything is saved or called
+        await self.check_limits(thread_id)
+
         # Resolve or create conversation
         thread = await self.get_or_create_thread(thread_id)
 
@@ -196,6 +200,24 @@ class ConversationService:
                 ),
             ),
         )
+
+    async def check_limits(self, thread_id: UUID | None) -> None:
+        """Raise (shown to the user) when the conversation or the day used up its messages."""
+        per_thread = settings.max_messages_per_thread
+        if per_thread and thread_id:
+            if await self.interactions.count_in_thread(thread_id) >= per_thread:
+                raise ValueError(
+                    f"This demo allows {per_thread} messages per conversation. "
+                    "Start a new conversation to keep going."
+                )
+
+        per_day = settings.max_messages_per_day
+        if per_day:
+            midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+            if await self.interactions.count_since(midnight) >= per_day:
+                raise ValueError(
+                    "This demo has reached its message limit for today. Please come back tomorrow."
+                )
 
     async def list_threads(self, limit: int, offset: int = 0) -> tuple[list[Thread], bool]:
         """One page of threads, newest first, and whether more pages exist."""

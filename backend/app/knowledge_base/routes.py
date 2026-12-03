@@ -23,6 +23,7 @@ from fastapi import (
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.settings import settings
 from app.database.session import get_db
 from app.knowledge_base.exceptions import KnowledgeBaseError
 from app.knowledge_base.schemas import (
@@ -38,6 +39,15 @@ from app.knowledge_base.services.knowledge_base import KnowledgeBaseService, kno
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/knowledge-bases", tags=["Knowledge bases"])
+
+
+def writes_allowed() -> None:
+    """Uploads and deletions, unless turned off (a public demo: no Redis or worker)."""
+    if not settings.knowledge_base_writes:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Uploading and deleting documents is turned off in this demo.",
+        )
 
 
 @router.get("", response_model=list[KnowledgeBaseSummary])
@@ -73,6 +83,7 @@ async def upload_document(
 ) -> KnowledgeDocumentResponse:
     """The document comes back `indexing` (or `ready` when the same content is already
     indexed); the Celery worker indexes it and its status updates as it goes."""
+    writes_allowed()
     service = KnowledgeBaseService(session)
     try:
         document = await service.upload_document(kb_code, file.filename or "", await file.read())
@@ -101,6 +112,7 @@ async def list_chunks(
 async def delete_document(
     kb_code: str, document_id: UUID, session: Annotated[AsyncSession, Depends(get_db)]
 ) -> Response:
+    writes_allowed()
     service = KnowledgeBaseService(session)
     try:
         await service.delete_document(kb_code, document_id)
@@ -120,6 +132,13 @@ async def document_events_websocket(websocket: WebSocket, kb_code: str) -> None:
         return
 
     await websocket.accept()
+    # With writes off, documents never change: nothing to forward (and no Redis to ask)
+    if not settings.knowledge_base_writes:
+        try:
+            while True:
+                await websocket.receive_text()
+        except WebSocketDisconnect:
+            return
     # schedule continue object task in the event loop => to be executed
     forwarding = asyncio.create_task(forward_document_events(websocket, kb_code))
     try:
