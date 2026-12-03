@@ -1,7 +1,13 @@
+import os
 from pathlib import Path
 
+from dotenv import load_dotenv
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The one place .env is read. Into the environment too: an integration's credential is read by
+# the variable name its config gives (e.g. SEARCHAPI_API_KEY), so new ones need no new setting
+load_dotenv()
 
 
 class Settings(BaseSettings):
@@ -12,6 +18,11 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = Field(
         validation_alias="OPENAI_API_KEY",
         min_length=1,
+    )
+    # The same database: for LangGraph's checkpointer (psycopg) and for SQLAlchemy
+    database_url: SecretStr = Field(validation_alias="DATABASE_URL", min_length=1)
+    sqlalchemy_database_url: SecretStr = Field(
+        validation_alias="SQLALCHEMY_DATABASE_URL", min_length=1
     )
 
     llm_model: str = "gpt-4.1-mini"
@@ -70,3 +81,9 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def credential(name: str) -> str | None:
+    """An integration's credential, by the environment variable its config names (e.g.
+    SEARCHAPI_API_KEY): read here, after .env is loaded above."""
+    return os.getenv(name)

@@ -1,9 +1,7 @@
-import os
 import time
 from uuid import uuid4
 
 import httpx
-from dotenv import load_dotenv
 from langgraph.config import get_stream_writer
 from pydantic import JsonValue
 
@@ -18,8 +16,7 @@ from app.configurations.schemas import (
     AuthenticationConfig,
     EntityMappingConfig,
 )
-
-load_dotenv()
+from app.core.settings import credential
 
 
 async def api_call_node(state: ToolRequestState) -> ToolRequestUpdate:
@@ -166,7 +163,7 @@ def resolve_auth(
 ) -> tuple[dict[str, str], dict[str, str], httpx.BasicAuth | None]:
     # Credentials come from env vars, never from config or the trace
     def env(name: str | None) -> str:
-        if not name or not (value := os.getenv(name)):
+        if not name or not (value := credential(name)):
             raise ValueError(f"Missing credential: {name}")
         return value
 

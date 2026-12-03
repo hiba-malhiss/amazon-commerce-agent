@@ -1,26 +1,18 @@
-import os
 from logging.config import fileConfig
 
 from alembic import context
-from dotenv import load_dotenv
 from sqlalchemy import engine_from_config, pool
 
 from app.conversations import models as conversation_models
+from app.core.settings import settings
 from app.database.base import Base
 from app.knowledge_base import models as knowledge_models
 from app.traces import models as trace_models
 
 config = context.config
 
-# Load database configuration
-load_dotenv()
-
-database_url = os.getenv("SQLALCHEMY_DATABASE_URL")
-
-if not database_url:
-    raise ValueError("SQLALCHEMY_DATABASE_URL is not configured")
-
-config.set_main_option("sqlalchemy.url", database_url)
+# The database, from the app's settings (the one place .env is read)
+config.set_main_option("sqlalchemy.url", settings.sqlalchemy_database_url.get_secret_value())
 
 # Configure Alembic logging
 if config.config_file_name is not None:

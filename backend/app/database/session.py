@@ -1,17 +1,12 @@
-import os
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 
-from dotenv import load_dotenv
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-load_dotenv()
+from app.core.settings import settings
 
-database_url = os.getenv("SQLALCHEMY_DATABASE_URL")
-
-if not database_url:
-    raise ValueError("SQLALCHEMY_DATABASE_URL is not configured")
+database_url = settings.sqlalchemy_database_url.get_secret_value()
 
 # Shared asynchronous PostgreSQL engine
 engine = create_async_engine(database_url, pool_pre_ping=True)
